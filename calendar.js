@@ -3,18 +3,18 @@ document.addEventListener('DOMContentLoaded', function () {
   let selectedEvent = null;
 
   // ===============================
-  // Modal Elements (defined ONCE)
+  // Modal Elements
   // ===============================
   const changeMenuWindow = document.getElementById("foodchangeMenuWindow");
   const mealItemList = document.getElementById("mealItemList");
   const editorTitle = document.getElementById("editorTitle");
   const saveBtn = document.getElementById("saveFood");
   const closeBtn = changeMenuWindow.querySelector(".close");
+  const foodSelect = document.getElementById("foodSelect");
 
   // ===============================
-  // Close Modal Logic
+  // Modal Close Logic
   // ===============================
-
   function closeModal() {
     changeMenuWindow.style.display = "none";
     mealItemList.innerHTML = "";
@@ -32,7 +32,6 @@ document.addEventListener('DOMContentLoaded', function () {
   // ===============================
   // Save Button Logic
   // ===============================
-
   saveBtn.addEventListener("click", function () {
     const selectedRadio = document.querySelector('input[name="mealItem"]:checked');
 
@@ -44,9 +43,29 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   // ===============================
+  // Dropdown → Update Selected Left Item
+  // ===============================
+  foodSelect.addEventListener("change", function () {
+    const selectedRadio = document.querySelector('input[name="mealItem"]:checked');
+
+    if (!selectedRadio) {
+      alert("Please select a food item on the left first.");
+      return;
+    }
+
+    const newValue = this.value;
+
+    // Update radio value
+    selectedRadio.value = newValue;
+
+    // Update visible label text
+    const textSpan = selectedRadio.nextElementSibling;
+    textSpan.textContent = newValue;
+  });
+
+  // ===============================
   // Calendar Setup
   // ===============================
-
   const calendarEl = document.getElementById('calendar');
 
   const calendar = new FullCalendar.Calendar(calendarEl, {
@@ -72,7 +91,6 @@ document.addEventListener('DOMContentLoaded', function () {
     // ===============================
     // Event Click
     // ===============================
-
     eventClick: function(info) {
 
       selectedEvent = info.event;
@@ -90,12 +108,11 @@ document.addEventListener('DOMContentLoaded', function () {
         event.extendedProps.meal === mealType
       );
 
-      // Clear list
+      // Clear left panel
       mealItemList.innerHTML = "";
 
       // Create radio buttons
       matchingEvents.forEach(event => {
-
         const label = document.createElement("label");
         label.classList.add("food-option");
 
@@ -104,7 +121,7 @@ document.addEventListener('DOMContentLoaded', function () {
         input.name = "mealItem";
         input.value = event.title;
 
-        // Pre-select the clicked item
+        // Pre-select the clicked event
         if (event.id === info.event.id) {
           input.checked = true;
         }
@@ -117,44 +134,20 @@ document.addEventListener('DOMContentLoaded', function () {
         mealItemList.appendChild(label);
       });
 
+      // Show modal
       changeMenuWindow.style.display = "block";
     },
 
     // ===============================
     // Sample Events
     // ===============================
-
     events: [
-      {
-        title: "Pancakes",
-        start: "2026-02-12T00:00:00",
-        extendedProps: { meal: "breakfast" }
-      },
-      {
-        title: "Cereal",
-        start: "2026-02-12T00:00:00",
-        extendedProps: { meal: "breakfast" }
-      },
-      {
-        title: "Bacon",
-        start: "2026-02-12T00:00:00",
-        extendedProps: { meal: "breakfast" }
-      },
-      {
-        title: "Turkey Sandwich",
-        start: "2026-02-12T01:00:00",
-        extendedProps: { meal: "lunch" }
-      },
-      {
-        title: "Spaghetti",
-        start: "2026-02-12T02:00:00",
-        extendedProps: { meal: "dinner" }
-      },
-      {
-        title: "Meatballs",
-        start: "2026-02-12T02:00:00",
-        extendedProps: { meal: "dinner" }
-      }
+      { id: "1", title: "Pancakes", start: "2026-02-12T00:00:00", extendedProps: { meal: "breakfast" } },
+      { id: "2", title: "Cereal", start: "2026-02-12T00:00:00", extendedProps: { meal: "breakfast" } },
+      { id: "3", title: "Bacon", start: "2026-02-12T00:00:00", extendedProps: { meal: "breakfast" } },
+      { id: "4", title: "Turkey Sandwich", start: "2026-02-12T01:00:00", extendedProps: { meal: "lunch" } },
+      { id: "5", title: "Spaghetti", start: "2026-02-12T02:00:00", extendedProps: { meal: "dinner" } },
+      { id: "6", title: "Meatballs", start: "2026-02-12T02:00:00", extendedProps: { meal: "dinner" } }
     ],
 
     // Custom event display
