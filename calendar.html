@@ -19,23 +19,31 @@
 
 <!----------------------------------------------------------------------------->
 <body>
-  <div id="calendar"></div>
-  
+	<!-- Actual Calendar -->
+	<div id="calendar"></div>
+	
 	<!-- Popup changeMenuWindow -->
 	<div id="foodchangeMenuWindow" class="changeMenuWindow">
-	  <div class="changeMenuWindow-content">
-	      <div class="editor-layout">
-		  <!-- LEFT SIDE -->
+	<div class="changeMenuWindow-content">
+		
+		<span class="close">&times;</span>
+		<h2>Swap Food Items</h2>
+		
+		<!--<p id="currentFood"></p>-->
+
+		<div class="editor-layout">
+
+		  <!-- LEFT SIDE: Current Meal Items -->
 		  <div class="meal-items">
-			<h3>Monday - Dinner</h3>
+			<h3>Current Items (<span id="editorTitle"></span>)</h3>
 			<ul id="mealItemList">
-			  <!-- JS will inject items here -->
+			  <!-- JS injects Monday Dinner items here -->
 			</ul>
 		  </div>
 
-		  <!-- RIGHT SIDE -->
+		  <!-- RIGHT SIDE: Replacement Search -->
 		  <div class="search-panel">
-			<h3>Find Replacement</h3>
+			<h3>Find Replacement for</h3>
 
 			<input type="text" id="searchInput" placeholder="Search food..." />
 
@@ -46,19 +54,27 @@
 			  <option value="dessert">Dessert</option>
 			</select>
 
-			<div id="searchResults"></div>
-			
+			<!--Container for Search Result Selection-->
+			<div class="search-select">
+				<select id="foodSelect">
+				  <!-- JS will inject replacement options here -->
+				  <option value="Ice cream">Ice cream</option>
+					<option value="Potatoes">Potatoes</option>
+				</select>
+
+				<div id="searchResults"></div>
+			</div>
+
+		  </div> <!-- end search panel -->
+		  
+		  <!-- Save button at bottom of right panel -->
 			<button id="saveFood">Save</button>
-			<span class="close">&times;</span>
-			<h2>Swap Food Item</h2>
 
-			<p id="currentFood"></p>
+			</div> <!-- end editor-layout -->
 
-		  </div>
+		</div> <!-- end changeMenuWindow-content -->
+	</div> <!-- end modal -->
 
-    </div>
-
-	</div>
 
   <!-- FullCalendar JS -->
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
