@@ -41,25 +41,29 @@
 		  <!-- RIGHT SIDE: Replacement Search -->
 		  <div class="search-panel">
 			<h3>Find Replacement for</h3>
+			
+			<div class="search-row">
+				<input type="text" id="searchInput" placeholder="Search food..." />
 
-			<input type="text" id="searchInput" placeholder="Search food..." />
-
-			<select id="categoryFilter">
-			  <option value="">All</option>
-			  <option value="entree">Entree</option>
-			  <option value="side">Side</option>
-			  <option value="dessert">Dessert</option>
-			</select>
-
-			<!-- Container for replacement selection -->
-			<div class="search-select">
-				<select id="foodSelect">
-				  <option value="Ice cream">Ice cream</option>
-				  <option value="Potatoes">Potatoes</option>
+				<select id="categoryFilter">
+				  <option value="">All</option>
+				  <option value="entree">Entree</option>
+				  <option value="side">Side</option>
+				  <option value="dessert">Dessert</option>
 				</select>
-
-				<div id="searchResults"></div>
 			</div>
+
+				<!-- Container for replacement selection -->
+				<div class="search-select">
+					<select id="foodSelect">
+						<option value="Select a Search Result...">Select a Search Result...</option>
+					  <option value="Ice cream">Ice cream</option>
+					  <option value="Potatoes">Potatoes</option>
+					  <option value="Meatloaf">Meatloaf</option>
+					</select>
+			
+					<div id="searchResults"></div>
+				</div>
 
 		  </div> <!-- end search panel -->
 		  
