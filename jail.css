@@ -116,14 +116,28 @@ body {
 }
 
 #searchInput {
-    flex: 1;        /* fills remaining space */
+    flex: 1;
 }
 
 #categoryFilter {
-    width: 180px;   /* fixed clean width */
+    width: 180px;
 }
 
+#addItem {
+	margin: 10px;
+}
+
+
 .food-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  padding: 10px;
+  border: 2px solid #ccc;
+  border-radius: 8px;
+  background: white;
   cursor: pointer;
 }
 
@@ -132,16 +146,23 @@ body {
 }
 
 .food-option span {
-  display: block;
-  padding: 10px;
-  border: 2px solid #ccc;
-  border-radius: 8px;
-  background: white;
-  transition: 0.2s;
+  flex: 1;
 }
 
 .food-option input:checked + span {
   background-color: #ffccd5;
   border-color: #e75480;
+}
+
+.remove-item {
+  background: transparent;
+  border: none;
+  font-size: 16px;
+  cursor: pointer;
+  color: #999;
+}
+
+.remove-item:hover {
+  color: #e75480;
 }
 

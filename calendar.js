@@ -11,9 +11,10 @@ document.addEventListener('DOMContentLoaded', function () {
   const saveBtn = document.getElementById("saveFood");
   const closeBtn = changeMenuWindow.querySelector(".close");
   const foodSelect = document.getElementById("foodSelect");
+  const addItem = document.getElementById("addItem");
 
   // ===============================
-  // Modal Close Logic
+  // Close Modal
   // ===============================
   function closeModal() {
     changeMenuWindow.style.display = "none";
@@ -27,40 +28,6 @@ document.addEventListener('DOMContentLoaded', function () {
     if (event.target === changeMenuWindow) {
       closeModal();
     }
-  });
-
-  // ===============================
-  // Save Button Logic
-  // ===============================
-  saveBtn.addEventListener("click", function () {
-    const selectedRadio = document.querySelector('input[name="mealItem"]:checked');
-
-    if (selectedRadio && selectedEvent) {
-      selectedEvent.setProp("title", selectedRadio.value);
-    }
-
-    closeModal();
-  });
-
-  // ===============================
-  // Dropdown → Update Selected Left Item
-  // ===============================
-  foodSelect.addEventListener("change", function () {
-    const selectedRadio = document.querySelector('input[name="mealItem"]:checked');
-
-    if (!selectedRadio) {
-      alert("Please select a food item on the left first.");
-      return;
-    }
-
-    const newValue = this.value;
-
-    // Update radio value
-    selectedRadio.value = newValue;
-
-    // Update visible label text
-    const textSpan = selectedRadio.nextElementSibling;
-    textSpan.textContent = newValue;
   });
 
   // ===============================
@@ -79,7 +46,6 @@ document.addEventListener('DOMContentLoaded', function () {
     slotEventOverlap: false,
     eventMaxStack: 999,
 
-    // Custom meal labels
     slotLabelContent: function(arg) {
       const hour = arg.date.getHours();
       if (hour === 0) return { html: "Breakfast" };
@@ -89,52 +55,20 @@ document.addEventListener('DOMContentLoaded', function () {
     },
 
     // ===============================
-    // Event Click
+    // EVENT CLICK
     // ===============================
     eventClick: function(info) {
 
       selectedEvent = info.event;
 
-      const date = info.event.start;
+      const date = selectedEvent.start;
       const dayName = date.toLocaleDateString('en-US', { weekday: 'long' });
-      const mealType = info.event.extendedProps.meal;
+      const mealType = selectedEvent.extendedProps.meal;
 
       editorTitle.textContent = `${dayName} - ${mealType}`;
 
-      // Get all events that match this meal + time
-      const allEvents = calendar.getEvents();
-      const matchingEvents = allEvents.filter(event =>
-        event.startStr === info.event.startStr &&
-        event.extendedProps.meal === mealType
-      );
+      buildLeftPanel(selectedEvent);
 
-      // Clear left panel
-      mealItemList.innerHTML = "";
-
-      // Create radio buttons
-      matchingEvents.forEach(event => {
-        const label = document.createElement("label");
-        label.classList.add("food-option");
-
-        const input = document.createElement("input");
-        input.type = "radio";
-        input.name = "mealItem";
-        input.value = event.title;
-
-        // Pre-select the clicked event
-        if (event.id === info.event.id) {
-          input.checked = true;
-        }
-
-        const span = document.createElement("span");
-        span.textContent = event.title;
-
-        label.appendChild(input);
-        label.appendChild(span);
-        mealItemList.appendChild(label);
-      });
-
-      // Show modal
       changeMenuWindow.style.display = "block";
     },
 
@@ -150,7 +84,6 @@ document.addEventListener('DOMContentLoaded', function () {
       { id: "6", title: "Meatballs", start: "2026-02-12T02:00:00", extendedProps: { meal: "dinner" } }
     ],
 
-    // Custom event display
     eventContent: function(arg) {
       const meal = arg.event.extendedProps.meal;
       return {
@@ -169,5 +102,104 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   calendar.render();
+
+  // ===============================
+  // BUILD LEFT PANEL
+  // ===============================
+  function buildLeftPanel(clickedEvent) {
+
+    const mealType = clickedEvent.extendedProps.meal;
+
+    const allEvents = calendar.getEvents();
+    const matchingEvents = allEvents.filter(event =>
+      event.startStr === clickedEvent.startStr &&
+      event.extendedProps.meal === mealType
+    );
+
+    mealItemList.innerHTML = "";
+
+    matchingEvents.forEach(event => {
+
+      const label = document.createElement("label");
+      label.classList.add("food-option");
+
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = "mealItem";
+      input.value = event.title;
+
+      if (event.id === clickedEvent.id) {
+        input.checked = true;
+      }
+
+      const span = document.createElement("span");
+      span.textContent = event.title;
+
+      const removeBtn = document.createElement("button");
+      removeBtn.textContent = "×";
+      removeBtn.type = "button";
+      removeBtn.classList.add("remove-item");
+
+      removeBtn.addEventListener("click", function(e) {
+        e.stopPropagation();
+        event.remove();
+        buildLeftPanel(clickedEvent);
+      });
+
+      label.appendChild(input);
+      label.appendChild(span);
+      label.appendChild(removeBtn);
+
+      mealItemList.appendChild(label);
+    });
+  }
+
+  // ===============================
+  // SAVE BUTTON
+  // ===============================
+  saveBtn.addEventListener("click", function () {
+
+    const selectedRadio = document.querySelector('input[name="mealItem"]:checked');
+
+    if (selectedRadio && selectedEvent) {
+      selectedEvent.setProp("title", selectedRadio.value);
+    }
+
+    closeModal();
+  });
+
+  // ===============================
+  // DROPDOWN UPDATE
+  // ===============================
+  foodSelect.addEventListener("change", function () {
+
+    const selectedRadio = document.querySelector('input[name="mealItem"]:checked');
+
+    if (!selectedRadio) {
+      alert("Please select a food item on the left first.");
+      return;
+    }
+
+    const newValue = this.value;
+
+    selectedRadio.value = newValue;
+    selectedRadio.nextElementSibling.textContent = newValue;
+  });
+
+  // ===============================
+  // ADD ITEM BUTTON
+  // ===============================
+  addItem.addEventListener("click", function () {
+
+    calendar.addEvent({
+      title: "New Item",
+      start: selectedEvent.start,
+      extendedProps: {
+        meal: selectedEvent.extendedProps.meal
+      }
+    });
+
+    buildLeftPanel(selectedEvent);
+  });
 
 });
