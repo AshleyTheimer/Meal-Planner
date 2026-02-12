@@ -16,7 +16,7 @@
             margin-right: 5px;
         }
 
-        textarea {
+        #directions {
             width: 100%;
             height: 150px;
         }
@@ -79,9 +79,13 @@
 </head>
 <body>
 
-<h2>Enter a Recipe</h2>
-
 <form id="recipeForm">
+    <h2>Enter a Recipe</h2>
+    <textarea name="recipeName" id="recipeName"
+        placeholder="Recipe Name"></textarea>
+    
+    <textarea name="servings" id="servings"
+        placeholder="Serves"></textarea>
 
     <h3>Ingredients</h3>
     <div id="ingredientsContainer"></div>
@@ -98,140 +102,184 @@
 </form>
 
 <script>
+    let ingredientCount = 0;
 
-let ingredientCount = 0;
+    // Add first ingredient automatically when page loads
+    addIngredientRow();
 
-// Add first ingredient automatically when page loads
-addIngredientRow();
+    function addIngredientRow() {
+        ingredientCount++;
 
-function addIngredientRow() {
-    ingredientCount++;
+        const container = document.getElementById("ingredientsContainer");
 
-    const container = document.getElementById("ingredientsContainer");
+        const row = document.createElement("div");
+        row.className = "ingredient-row";
 
-    const row = document.createElement("div");
-    row.className = "ingredient-row";
+        row.innerHTML = `
+            <label>Ingredient ${ingredientCount}:</label>
 
-    row.innerHTML = `
-        <label>Ingredient ${ingredientCount}:</label>
+            <input type="number"
+                   name="amount_${ingredientCount}"
+                   step="any"
+                   placeholder="Amount"
+                   required>
 
-        <input type="number"
-               name="amount_${ingredientCount}"
-               step="any"
-               placeholder="Amount"
-               required>
+            <select name="measurement_${ingredientCount}">
+                <option value="">Select</option>
+                <option value="Package">Package</option>
+                <option value="c">Cups</option>
+                <option value="Tbsp">Tablespoons</option>
+                <option value="tsp">Teaspoons</option>
+                <option value="fl oz">Fluid Ounces</option>
+                <option value="pt">Pints</option>
+                <option value="qt">Quarts</option>
+                <option value="gal">Gallons</option>
+                <option value="mL">Mililiters</option>
+                <option value="L">Liters</option>
+                <option value="g">Grams</option>
+                <option value="lb">Pounds</option>
+                <option value="kg">Killagrams</option>
+                <option value="oz">Ounces</option>
+                <option value="Piece">Piece</option>
+                <option value="Pinch">Pinch</option>
+            </select>
 
-        <select name="measurement_${ingredientCount}">
-            <option value="">Select</option>
-            <option value="Package">Package</option>
-            <option value="c">Cups</option>
-            <option value="Tbsp">Tablespoons</option>
-            <option value="tsp">Teaspoons</option>
-            <option value="fl oz">Fluid Ounces</option>
-            <option value="pt">Pints</option>
-            <option value="qt">Quarts</option>
-            <option value="gal">Gallons</option>
-            <option value="mL">Mililiters</option>
-            <option value="L">Liters</option>
-            <option value="g">Grams</option>
-            <option value="lb">Pounds</option>
-            <option value="kg">Killagrams</option>
-            <option value="oz">Ounces</option>
-            <option value="Piece">Piece</option>
-            <option value="Pinch">Pinch</option>
-        </select>
-            
-        <div class="ingredient-search">
-        <input type="text"
-               class="ingredient-input"
-               placeholder="Ingredient name"
-               autocomplete="off"
-               required>
-                
-        <input type="hidden"
-               class="ingredient-id">
+            <div class="ingredient-search">
+            <input type="text"
+                   class="ingredient-input"
+                   placeholder="Ingredient name"
+                   autocomplete="off"
+                   required>
 
-        <div class="suggestions"></div>
-    </div>
-    `;
+            <input type="hidden"
+                   class="ingredient-id">
 
-    container.appendChild(row);
-    
-    setupIngredientSearch(row);
-}
-    
-function setupIngredientSearch(row) {
-    const input = row.querySelector(".ingredient-input");
-    const hiddenId = row.querySelector(".ingredient-id");
-    const suggestions = row.querySelector(".suggestions");
+            <div class="suggestions"></div>
+        </div>
+        `;
 
-    input.addEventListener("input", () => {
-        const query = input.value.toLowerCase();
-        suggestions.innerHTML = "";
+        container.appendChild(row);
 
-        if (!query) return;
-
-        const matches = allIngredients
-            .filter(i => i.Name.toLowerCase().includes(query))
-            .sort((a, b) => {
-                const aStarts = a.Name.toLowerCase().startsWith(query);
-                const bStarts = b.Name.toLowerCase().startsWith(query);
-
-                if (aStarts && !bStarts) return -1;
-                if (!aStarts && bStarts) return 1;
-
-                return a.Name.localeCompare(b.Name); // fallback alphabetical
-        })
-        .slice(0, 6);
-
-        matches.forEach(match => {
-            const option = document.createElement("div");
-            option.textContent = match.Name;
-            option.className = "suggestion-item";
-
-            option.onclick = () => {
-                input.value = match.Name;
-                hiddenId.value = match.IngredientID;
-                suggestions.innerHTML = "";
-            };
-
-            suggestions.appendChild(option);
-        });
-    });
-}
-
-
-// Prevent Enter from submitting form (except inside textarea)
-document.getElementById("recipeForm").addEventListener("keydown", function(e) {
-    if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") {
-        e.preventDefault();
+        setupIngredientSearch(row);
     }
-});
 
-// Handle submission
-document.getElementById("recipeForm").addEventListener("submit", function(e) {
-    e.preventDefault();
+    function setupIngredientSearch(row) {
+        const input = row.querySelector(".ingredient-input");
+        const hiddenId = row.querySelector(".ingredient-id");
+        const suggestions = row.querySelector(".suggestions");
 
-    const ingredientRows = document.querySelectorAll(".ingredient-row");
+        input.addEventListener("input", () => {
+            const query = input.value.toLowerCase();
+            suggestions.innerHTML = "";
 
-    const ingredients = [];
+            if (!query) return;
 
-    ingredientRows.forEach(row => {
-        const amount = row.querySelector('input[type="number"]').value;
-        const unit = row.querySelector('select').value;
-        const ingredientId = row.querySelector(".ingredient-id").value;
+            const matches = allIngredients
+                .filter(i => i.Name.toLowerCase().includes(query))
+                .sort((a, b) => {
+                    const aStarts = a.Name.toLowerCase().startsWith(query);
+                    const bStarts = b.Name.toLowerCase().startsWith(query);
 
-        if (amount && unit && ingredientId) {
-            ingredients.push({
-                IngredientID: parseInt(ingredientId),
-                BaseQtyNeed: parseFloat(amount),
-                Unit: unit,
-                PrepAdvance: 0
+                    if (aStarts && !bStarts) return -1;
+                    if (!aStarts && bStarts) return 1;
+
+                    return a.Name.localeCompare(b.Name); // fallback alphabetical
+            })
+            .slice(0, 6);
+
+            matches.forEach(match => {
+                const option = document.createElement("div");
+                option.textContent = match.Name;
+                option.className = "suggestion-item";
+
+                option.onclick = () => {
+                    input.value = match.Name;
+                    hiddenId.value = match.IngredientID;
+                    suggestions.innerHTML = "";
+                };
+
+                suggestions.appendChild(option);
             });
+        });
+    }
+
+
+    // Prevent Enter from submitting form (except inside textarea)
+    document.getElementById("recipeForm").addEventListener("keydown", function(e) {
+        if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") {
+            e.preventDefault();
         }
     });
-});
+
+    // Handle submission
+    document.getElementById("recipeForm").addEventListener("submit", async function(e) {
+        e.preventDefault();
+
+        const ingredientRows = document.querySelectorAll(".ingredient-row");
+
+        const ingredients = [];
+
+        ingredientRows.forEach(row => {
+            const amount = row.querySelector('input[type="number"]').value;
+            const unit = row.querySelector('select').value;
+            const ingredientId = row.querySelector(".ingredient-id").value;
+
+            if (amount && unit && ingredientId) {
+                ingredients.push({
+                    IngredientID: parseInt(ingredientId),
+                    BaseQtyNeed: parseFloat(amount),
+                    Unit: unit,
+                    PrepAdvance: 0
+                });
+            }
+        });
+
+        const recipeName = document.querySelector("#recipeName").value;
+        const servings = document.querySelector("#servings").value;
+        const directions = document.querySelector("#directions").value;
+
+
+        try {
+            // Insert recipe and get its ID
+            const { data: recipeData, error: recipeError } = await window.supabaseClient
+                .from("RECIPES")
+                .insert([{ 
+                    Name: recipeName,
+                    BaseServings: servings,
+                    Instructions: directions
+                }])
+                .select()
+                .single();
+
+            if (recipeError) throw recipeError;
+
+            const recipeId = recipeData.RecipeID;
+
+            // Insert ingredients
+            const { data: ingredientData, error: ingredientError } = await window.supabaseClient
+                .from("RECIPE_INGREDIENTS")
+                .insert(
+                    ingredients.map(i => ({
+                        RecipeID: recipeId,
+                        IngredientID: i.IngredientID,
+                        BaseQtyNeed: i.BaseQtyNeed,
+                        Unit: i.Unit
+                    }))
+                );
+
+            if (ingredientError) throw ingredientError;
+
+            console.log("Recipe and ingredients inserted:", recipeData, ingredientData);
+
+            alert("Recipe saved!");
+        } catch (err) {
+            console.error("Error inserting recipe:", err);
+        }
+    });
+
 
 </script>
+<!--<script src="recipeScript.js"-->
+
 </body>
 </html>
