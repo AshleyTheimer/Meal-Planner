@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html  lang="en">
 <head>
     <title>Recipe Entry Form</title>
     <style>
@@ -24,7 +24,58 @@
         button {
             margin-top: 10px;
         }
+        
+        .ingredient-search {
+            position: relative;
+            display: inline-block;
+        }
+
+        .suggestions {
+            position: absolute;
+            background: white;
+            border: 1px solid #ccc;
+            max-height: 150px;
+            overflow-y: auto;
+            width: 200px;
+            z-index: 10;
+        }
+
+        .suggestion-item {
+            padding: 5px;
+            cursor: pointer;
+        }
+
+        .suggestion-item:hover {
+            background-color: #eee;
+        }
+
     </style>
+    <!-- This is a CDN link to the Supabase JavaScript library -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        if (!window.supabaseClient) {
+            window.supabaseClient = window.supabase.createClient(
+                'https://gbbeuosxmibuhffqfpfv.supabase.co',
+                'sb_publishable_8Zi3Wlxr_HmIVB5t_DolMQ_aqrNP1B1'
+            );
+        }
+
+
+        let allIngredients = [];
+        
+        async function loadIngredients() {
+            const { data, error } = await window.supabaseClient
+                .from("INGREDIENTS")
+                .select("IngredientID, Name")
+                .order("Name");  
+                if (error) {
+                    console.error(error);
+                    return;
+                }    
+                allIngredients = data;
+            }    
+            loadIngredients();
+    </script> 
 </head>
 <body>
 
@@ -72,23 +123,83 @@ function addIngredientRow() {
 
         <select name="measurement_${ingredientCount}">
             <option value="">Select</option>
-            <option value="cups">Cups</option>
-            <option value="tablespoons">Tablespoons</option>
-            <option value="teaspoons">Teaspoons</option>
-            <option value="ounces">Ounces</option>
-            <option value="quarts">Quarts</option>
-            <option value="grams">Grams</option>
-            <option value="pounds">Pounds</option>
+            <option value="Package">Package</option>
+            <option value="c">Cups</option>
+            <option value="Tbsp">Tablespoons</option>
+            <option value="tsp">Teaspoons</option>
+            <option value="fl oz">Fluid Ounces</option>
+            <option value="pt">Pints</option>
+            <option value="qt">Quarts</option>
+            <option value="gal">Gallons</option>
+            <option value="mL">Mililiters</option>
+            <option value="L">Liters</option>
+            <option value="g">Grams</option>
+            <option value="lb">Pounds</option>
+            <option value="kg">Killagrams</option>
+            <option value="oz">Ounces</option>
+            <option value="Piece">Piece</option>
+            <option value="Pinch">Pinch</option>
         </select>
-
+            
+        <div class="ingredient-search">
         <input type="text"
-               name="ingredient_${ingredientCount}"
+               class="ingredient-input"
                placeholder="Ingredient name"
+               autocomplete="off"
                required>
+                
+        <input type="hidden"
+               class="ingredient-id">
+
+        <div class="suggestions"></div>
+    </div>
     `;
 
     container.appendChild(row);
+    
+    setupIngredientSearch(row);
 }
+    
+function setupIngredientSearch(row) {
+    const input = row.querySelector(".ingredient-input");
+    const hiddenId = row.querySelector(".ingredient-id");
+    const suggestions = row.querySelector(".suggestions");
+
+    input.addEventListener("input", () => {
+        const query = input.value.toLowerCase();
+        suggestions.innerHTML = "";
+
+        if (!query) return;
+
+        const matches = allIngredients
+            .filter(i => i.Name.toLowerCase().includes(query))
+            .sort((a, b) => {
+                const aStarts = a.Name.toLowerCase().startsWith(query);
+                const bStarts = b.Name.toLowerCase().startsWith(query);
+
+                if (aStarts && !bStarts) return -1;
+                if (!aStarts && bStarts) return 1;
+
+                return a.Name.localeCompare(b.Name); // fallback alphabetical
+        })
+        .slice(0, 6);
+
+        matches.forEach(match => {
+            const option = document.createElement("div");
+            option.textContent = match.Name;
+            option.className = "suggestion-item";
+
+            option.onclick = () => {
+                input.value = match.Name;
+                hiddenId.value = match.IngredientID;
+                suggestions.innerHTML = "";
+            };
+
+            suggestions.appendChild(option);
+        });
+    });
+}
+
 
 // Prevent Enter from submitting form (except inside textarea)
 document.getElementById("recipeForm").addEventListener("keydown", function(e) {
@@ -101,30 +212,26 @@ document.getElementById("recipeForm").addEventListener("keydown", function(e) {
 document.getElementById("recipeForm").addEventListener("submit", function(e) {
     e.preventDefault();
 
+    const ingredientRows = document.querySelectorAll(".ingredient-row");
+
     const ingredients = [];
 
-    for (let i = 1; i <= ingredientCount; i++) {
-        const amount = document.querySelector(`[name="amount_${i}"]`)?.value;
-        const measurement = document.querySelector(`[name="measurement_${i}"]`)?.value;
-        const name = document.querySelector(`[name="ingredient_${i}"]`)?.value;
+    ingredientRows.forEach(row => {
+        const amount = row.querySelector('input[type="number"]').value;
+        const unit = row.querySelector('select').value;
+        const ingredientId = row.querySelector(".ingredient-id").value;
 
-        if (amount && name) {
-            ingredients.push({ amount, measurement, name });
+        if (amount && unit && ingredientId) {
+            ingredients.push({
+                IngredientID: parseInt(ingredientId),
+                BaseQtyNeed: parseFloat(amount),
+                Unit: unit,
+                PrepAdvance: 0
+            });
         }
-    }
-
-    const directions = document.getElementById("directions").value;
-
-    const recipeData = {
-        ingredients,
-        directions
-    };
-
-    console.log(recipeData);
-    alert("Form submitted! Check console for data.");
+    });
 });
 
 </script>
-
 </body>
 </html>
