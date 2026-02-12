@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Recipe Entry Form</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+        }
+
+        .ingredient-row {
+            margin-bottom: 10px;
+        }
+
+        .ingredient-row input,
+        .ingredient-row select {
+            margin-right: 5px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 150px;
+        }
+
+        button {
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<h2>Enter a Recipe</h2>
+
+<form id="recipeForm">
+
+    <h3>Ingredients</h3>
+    <div id="ingredientsContainer"></div>
+
+    <button type="button" onclick="addIngredientRow()">Add Ingredient</button>
+
+    <h3>Directions</h3>
+    <textarea name="directions" id="directions"
+        placeholder="Enter directions here..."></textarea>
+
+    <br><br>
+    <button type="submit">Submit</button>
+
+</form>
+
+<script>
+
+let ingredientCount = 0;
+
+// Add first ingredient automatically when page loads
+addIngredientRow();
+
+function addIngredientRow() {
+    ingredientCount++;
+
+    const container = document.getElementById("ingredientsContainer");
+
+    const row = document.createElement("div");
+    row.className = "ingredient-row";
+
+    row.innerHTML = `
+        <label>Ingredient ${ingredientCount}:</label>
+
+        <input type="number"
+               name="amount_${ingredientCount}"
+               step="any"
+               placeholder="Amount"
+               required>
+
+        <select name="measurement_${ingredientCount}">
+            <option value="">Select</option>
+            <option value="cups">Cups</option>
+            <option value="tablespoons">Tablespoons</option>
+            <option value="teaspoons">Teaspoons</option>
+            <option value="ounces">Ounces</option>
+            <option value="quarts">Quarts</option>
+            <option value="grams">Grams</option>
+            <option value="pounds">Pounds</option>
+        </select>
+
+        <input type="text"
+               name="ingredient_${ingredientCount}"
+               placeholder="Ingredient name"
+               required>
+    `;
+
+    container.appendChild(row);
+}
+
+// Prevent Enter from submitting form (except inside textarea)
+document.getElementById("recipeForm").addEventListener("keydown", function(e) {
+    if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") {
+        e.preventDefault();
+    }
+});
+
+// Handle submission
+document.getElementById("recipeForm").addEventListener("submit", function(e) {
+    e.preventDefault();
+
+    const ingredients = [];
+
+    for (let i = 1; i <= ingredientCount; i++) {
+        const amount = document.querySelector(`[name="amount_${i}"]`)?.value;
+        const measurement = document.querySelector(`[name="measurement_${i}"]`)?.value;
+        const name = document.querySelector(`[name="ingredient_${i}"]`)?.value;
+
+        if (amount && name) {
+            ingredients.push({ amount, measurement, name });
+        }
+    }
+
+    const directions = document.getElementById("directions").value;
+
+    const recipeData = {
+        ingredients,
+        directions
+    };
+
+    console.log(recipeData);
+    alert("Form submitted! Check console for data.");
+});
+
+</script>
+
+</body>
+</html>
