@@ -235,6 +235,7 @@
         });
 
         const recipeName = document.querySelector("#recipeName").value;
+        const mealType = "Dinner";
         const servings = document.querySelector("#servings").value;
         const directions = document.querySelector("#directions").value;
 
@@ -245,6 +246,7 @@
                 .from("RECIPES")
                 .insert([{ 
                     Name: recipeName,
+                    Category: mealType,
                     BaseServings: servings,
                     Instructions: directions
                 }])
