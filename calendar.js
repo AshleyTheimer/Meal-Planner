@@ -79,7 +79,8 @@ document.addEventListener('DOMContentLoaded', function () {
       { id: "3", title: "Bacon", start: "2026-02-12T00:20:00", end: "2026-02-12T00:30:00", extendedProps: { meal: "breakfast" } },
       { id: "4", title: "Turkey Sandwich", start: "2026-02-12T01:00:00", extendedProps: { meal: "lunch" } },
       { id: "5", title: "Spaghetti", start: "2026-02-12T02:00:00", extendedProps: { meal: "dinner" } },
-      { id: "6", title: "Meatballs", start: "2026-02-12T02:00:00", extendedProps: { meal: "dinner" } }
+      { id: "6", title: "Meatballs", start: "2026-02-12T02:00:00", extendedProps: { meal: "dinner" } },
+	  { id: "7", title: "Meatballs", start: "2026-02-14T02:00:00", extendedProps: { meal: "dinner" } }
     ],
 
     eventContent: function(arg) {
@@ -200,4 +201,9 @@ document.addEventListener('DOMContentLoaded', function () {
     buildLeftPanel(selectedEvent);
   });
 
+});
+
+//print button
+document.getElementById("printCalendar").addEventListener("click", function(){
+   window.print();
 });
