@@ -6,6 +6,8 @@ var tabledata = [
   {id:4, ItemID:"Yellow", category: "Cake Mix", Unit: 10, extraUnits: 5, LastUpdate: "2/14"},
   {id:5, ItemID:"Vanilla", category: "Pudding", Unit: 10, extraUnits: 5, LastUpdate: "2/14"},
   {id:6, ItemID:"Chocolate", category: "Pudding", Unit: 10, extraUnits: 5, LastUpdate: "2/14"},
+  {id:5, ItemID:"Italian", category: "Misc.", Unit: 10, extraUnits: 5, LastUpdate: "2/14"},
+  {id:6, ItemID:"Mustard", category: "Misc.", Unit: 10, extraUnits: 5, LastUpdate: "2/14"},
 ];
 
 // Create Table
@@ -14,11 +16,11 @@ var table = new Tabulator("#example-table", {
     layout:"fitColumns",
 	groupBy:"category",
     pagination:"local",
-    paginationSize:7,
+    paginationSize:20,
     movableColumns:true,
     columns:[
 		//Item (Ex: Lemon)
-        {title:"Item", field:"ItemID", editor:"input"},
+        {title:"Item", field:"ItemID"},
 		//Units. (Ex: 2 boxes of packets)
 		{title: "Units", field: "Unit", editor:"input"},
 		//Extra Units (Ex: 2 leftover packets)

@@ -42,8 +42,6 @@ document.addEventListener('DOMContentLoaded', function () {
     slotMinTime: "00:00:00",
     slotMaxTime: "03:00:00",
     slotDuration: "01:00:00",
-    eventOverlap: false,
-    slotEventOverlap: false,
     eventMaxStack: 999,
 
     slotLabelContent: function(arg) {
@@ -76,9 +74,9 @@ document.addEventListener('DOMContentLoaded', function () {
     // Sample Events
     // ===============================
     events: [
-      { id: "1", title: "Pancakes", start: "2026-02-12T00:00:00", extendedProps: { meal: "breakfast" } },
-      { id: "2", title: "Cereal", start: "2026-02-12T00:00:00", extendedProps: { meal: "breakfast" } },
-      { id: "3", title: "Bacon", start: "2026-02-12T00:00:00", extendedProps: { meal: "breakfast" } },
+      { id: "1", title: "Pancakes", start: "2026-02-12T00:00:00", end: "2026-02-12T00:10:00", extendedProps: { meal: "breakfast" } },
+      { id: "2", title: "Cereal", start: "2026-02-12T00:10:00", end: "2026-02-12T00:20:00", extendedProps: { meal: "breakfast" } },
+      { id: "3", title: "Bacon", start: "2026-02-12T00:20:00", end: "2026-02-12T00:30:00", extendedProps: { meal: "breakfast" } },
       { id: "4", title: "Turkey Sandwich", start: "2026-02-12T01:00:00", extendedProps: { meal: "lunch" } },
       { id: "5", title: "Spaghetti", start: "2026-02-12T02:00:00", extendedProps: { meal: "dinner" } },
       { id: "6", title: "Meatballs", start: "2026-02-12T02:00:00", extendedProps: { meal: "dinner" } }
@@ -96,7 +94,7 @@ document.addEventListener('DOMContentLoaded', function () {
     headerToolbar: {
       left: 'prev,next today',
       center: 'title',
-      right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek'
+      right: 'dayGridMonth,timeGridWeek'
     }
 
   });
