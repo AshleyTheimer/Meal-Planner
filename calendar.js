@@ -37,6 +37,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   const calendar = new FullCalendar.Calendar(calendarEl, {
     initialView: 'timeGridWeek',
+	allDaySlot: false,
     height: "90vh",
     expandRows: true,
     slotMinTime: "00:00:00",
@@ -78,9 +79,11 @@ document.addEventListener('DOMContentLoaded', function () {
       { id: "2", title: "Cereal", start: "2026-02-12T00:10:00", end: "2026-02-12T00:20:00", extendedProps: { meal: "breakfast" } },
       { id: "3", title: "Bacon", start: "2026-02-12T00:20:00", end: "2026-02-12T00:30:00", extendedProps: { meal: "breakfast" } },
       { id: "4", title: "Turkey Sandwich", start: "2026-02-12T01:00:00", extendedProps: { meal: "lunch" } },
-      { id: "5", title: "Spaghetti", start: "2026-02-12T02:00:00", extendedProps: { meal: "dinner" } },
-      { id: "6", title: "Meatballs", start: "2026-02-12T02:00:00", extendedProps: { meal: "dinner" } },
-	  { id: "7", title: "Meatballs", start: "2026-02-14T02:00:00", extendedProps: { meal: "dinner" } }
+      { id: "5", title: "Spaghetti", start: "2026-02-12T02:00:00", end: "2026-02-12T02:08:00", extendedProps: { meal: "dinner" } },
+      { id: "6", title: "Meatballs", start: "2026-02-12T02:08:00", end: "2026-02-12T02:16:00", extendedProps: { meal: "dinner" } },
+	  { id: "7", title: "More Meatballs", start: "2026-02-12T02:16:00", end: "2026-02-12T02:24:00", extendedProps: { meal: "dinner" } },
+	  { id: "8", title: "Mriwbiawbdiawbdiabfiwbowabbifbiwafvwihfhih", start: "2026-02-12T02:24:00", end: "2026-02-12T02:32:00", extendedProps: { meal: "dinner" } },
+	  { id: "9", title: "Meatballs", start: "2026-02-12T02:32:00", end: "2026-02-12T02:40:00", extendedProps: { meal: "dinner" } }
     ],
 
     eventContent: function(arg) {
