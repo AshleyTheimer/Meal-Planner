@@ -126,11 +126,21 @@
 
 <form id="recipeForm">
     <h2>Enter a Recipe</h2>
-    <textarea name="recipeName" id="recipeName"
-        placeholder="Recipe Name"></textarea>
+    <textarea name="recipeName" id="recipeName" placeholder="Recipe Name" required></textarea>
     
-    <textarea name="servings" id="servings"
-        placeholder="Serves"></textarea>
+    <textarea name="servings" id="servings" placeholder="Serves" required></textarea>
+    
+    <p>Meal Type:</p>
+    <input type="radio" id="breakfast" name="MealType" value="Breakfast" required>
+    <label for="html">Breakfast</label><br>
+    <input type="radio" id="lunch" name="MealType" value="Lunch" required>
+    <label for="html">Lunch</label><br>
+    <input type="radio" id="dinner" name="MealType" value="Dinner" required>
+    <label for="html">Dinner</label><br>
+    <input type="radio" id="dessert" name="MealType" value="Dessert" required>
+    <label for="html">Dessert</label><br>
+    <input type="radio" id="side" name="MealType" value="Side" required>
+    <label for="html">Side</label><br>
 
     <h3>Ingredients</h3>
     <div id="ingredientsContainer"></div>
@@ -139,7 +149,7 @@
 
     <h3>Directions</h3>
     <textarea name="directions" id="directions"
-        placeholder="Enter directions here..."></textarea>
+        placeholder="Enter directions here..." required></textarea>
 
     <br><br>
     <button type="submit">Submit</button>
@@ -173,10 +183,12 @@
             <label>Ingredient ${ingredientCount}:</label>
 
             <input type="number"
-                   name="amount_${ingredientCount}"
-                   step="any"
-                   placeholder="Amount"
-                   required>
+                class="amount-input"
+                name="amount_${ingredientCount}"
+                step="any"
+                placeholder="Amount"
+                required
+                style="width:60px">
 
             <select name="measurement_${ingredientCount}">
                 <option value="">Select</option>
@@ -200,21 +212,27 @@
 
             <div class="ingredient-search">
                 <input type="text"
-                       class="ingredient-input"
-                       placeholder="Ingredient name"
-                       autocomplete="off"
-                       required>
+                   class="ingredient-input"
+                   placeholder="Ingredient name"
+                   autocomplete="off"
+                   required>
 
-                <input type="hidden"
-                       class="ingredient-id">
+                <input type="hidden" class="ingredient-id">
 
                 <div class="suggestions"></div>
             </div>
+            
+            <label>Prep Days in Advance:</label>
+            <input type="number"
+                class="prep-input"
+                name="prepAdvance_${ingredientCount}"
+                step="any"
+                placeholder="Advance Prep Days"
+                style="width:150px">
+            
             <button type="button"
                 class="remove-btn"
-                onclick="removeIngredientRow(this)">
-            X
-        </button>
+                onclick="removeIngredientRow(this)">X</button>
         `;
 
         container.appendChild(row);
@@ -224,46 +242,34 @@
     
     
     function removeIngredientRow(button) {
-    button.parentElement.remove();
-    reorderIngredients();
-}
-
-function reorderIngredients() {
-    const rows = document.querySelectorAll(".ingredient-row");
-    ingredientCount = 0;
-
-    rows.forEach((row, index) => {
-        ingredientCount = index + 1;
-
-        // Update label
-        row.querySelector("label").textContent = `Ingredient ${ingredientCount}:`;
-
-        // Update input names
-        row.querySelector("input[type='number']")
-            .setAttribute("name", `amount_${ingredientCount}`);
-
-        row.querySelector("select")
-            .setAttribute("name", `measurement_${ingredientCount}`);
-
-        row.querySelector("input[type='text']")
-            .setAttribute("name", `ingredient_${ingredientCount}`);
-    });
-}
-
-function checkForNewIngredient(input) {
-    if (input.value === "Add New Ingredient...") {
-        input.value = "";
-        openModal();
+        button.parentElement.remove();
+        reorderIngredients();
     }
-}
 
-function openModal() {
-    document.getElementById("ingredientModal").style.display = "block";
-}
+    function reorderIngredients() {
+        const rows = document.querySelectorAll(".ingredient-row");
+        ingredientCount = 0;
 
-function closeModal() {
-    document.getElementById("ingredientModal").style.display = "none";
-}
+        rows.forEach((row, index) => {
+            ingredientCount = index + 1;
+
+            // Update label
+            row.querySelector("label").textContent = `Ingredient ${ingredientCount}:`;
+
+            // Update input names
+            row.querySelector("input[type='number']")
+                .setAttribute("name", `amount_${ingredientCount}`);
+
+            row.querySelector("select")
+                .setAttribute("name", `measurement_${ingredientCount}`);
+
+            row.querySelector("input[type='text']")
+                .setAttribute("name", `ingredient_${ingredientCount}`);
+            
+            row.querySelector("input[type='number']")
+                .setAttribute("name", `prepAdvance_${ingredientCount}`);
+        });
+    }
     
     
 
@@ -290,7 +296,8 @@ function closeModal() {
                     return a.Name.localeCompare(b.Name); // fallback alphabetical
             })
             .slice(0, 6);
-
+            
+            //adds searched ingredients to list
             matches.forEach(match => {
                 const option = document.createElement("div");
                 option.textContent = match.Name;
@@ -304,9 +311,32 @@ function closeModal() {
 
                 suggestions.appendChild(option);
             });
+            
+            //adds default add new option to list
+            const addOption = document.createElement("div");
+            addOption.textContent = "Add New Ingredient...";
+            addOption.className = "suggestion-item";
+            addOption.onclick = () => {
+                input.value = "";
+                hiddenId.value = -1;
+                suggestions.innerHTML = "";
+                openModal();
+            };
+            suggestions.appendChild(addOption);
         });
     }
 
+    function openModal() {
+        document.getElementById("ingredientModal").style.display = "block";
+    }
+
+    function closeModal() {
+        document.getElementById("ingredientModal").style.display = "none";
+    }
+    
+    
+    
+    
 
     // Prevent Enter from submitting form (except inside textarea)
     document.getElementById("recipeForm").addEventListener("keydown", function(e) {
@@ -318,30 +348,36 @@ function closeModal() {
     // Handle Recipe submission
     document.getElementById("recipeForm").addEventListener("submit", async function(e) {
         e.preventDefault();
+        
 
         const ingredientRows = document.querySelectorAll(".ingredient-row");
 
         const ingredients = [];
 
         ingredientRows.forEach(row => {
-            const amount = row.querySelector('input[type="number"]').value;
+            const amount = row.querySelector('.amount-input').value;
             const unit = row.querySelector('select').value;
             const ingredientId = row.querySelector(".ingredient-id").value;
+            const prep = row.querySelector('.prep-input').value;
 
             if (amount && unit && ingredientId) {
                 ingredients.push({
                     IngredientID: parseInt(ingredientId),
                     BaseQtyNeed: parseFloat(amount),
                     Unit: unit,
-                    PrepAdvance: 0
+                    PrepAdvance: parseInt(prep) || 0
                 });
             }
         });
 
         const recipeName = document.querySelector("#recipeName").value;
-        const mealType = "Dinner";
         const servings = document.querySelector("#servings").value;
-        const directions = document.querySelector("#directions").value;
+        const mealType = document.querySelector('input[name="MealType"]:checked').value;
+        const directions = document.getElementById("directions").value.trim();
+        if (!directions) {
+            alert("Please enter directions before submitting.");
+            return;
+        }
 
 
         try {
@@ -369,7 +405,8 @@ function closeModal() {
                         RecipeID: recipeId,
                         IngredientID: i.IngredientID,
                         BaseQtyNeed: i.BaseQtyNeed,
-                        Unit: i.Unit
+                        Unit: i.Unit,
+                        PrepAdvance: i.PrepAdvance
                     }))
                 );
 
