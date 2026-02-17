@@ -161,7 +161,9 @@
     <div class="modal-content">
         <span class="close" onclick="closeModal()">×</span>
         <h3>Add New Ingredient</h3>
-        <!-- Blank modal -->
+        <form id="ingredientForm">
+            <textarea name="ingredientName" id="ingredientName" placeholder="Ingredient Name" required></textarea>
+        </form>
     </div>
 </div>
     
@@ -222,13 +224,12 @@
                 <div class="suggestions"></div>
             </div>
             
-            <label>Prep Days in Advance:</label>
             <input type="number"
                 class="prep-input"
                 name="prepAdvance_${ingredientCount}"
                 step="any"
-                placeholder="Advance Prep Days"
-                style="width:150px">
+                placeholder="Prep Before..."
+                style="width:95px">
             
             <button type="button"
                 class="remove-btn"
