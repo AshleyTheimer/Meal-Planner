@@ -161,8 +161,60 @@
     <div class="modal-content">
         <span class="close" onclick="closeModal()">×</span>
         <h3>Add New Ingredient</h3>
+        
         <form id="ingredientForm">
             <textarea name="ingredientName" id="ingredientName" placeholder="Ingredient Name" required></textarea>
+            
+            <br>
+            
+            <input type="number"
+                class="amount-input"
+                name="ingr_amount"
+                step="any"
+                placeholder="Amount"
+                required
+                style="width:60px">
+            
+
+            <select name="ingr-measurement">
+                <option value="">Select</option>
+                <option value="Package">Package</option>
+                <option value="c">Cups</option>
+                <option value="Tbsp">Tablespoons</option>
+                <option value="tsp">Teaspoons</option>
+                <option value="fl oz">Fluid Ounces</option>
+                <option value="pt">Pints</option>
+                <option value="qt">Quarts</option>
+                <option value="gal">Gallons</option>
+                <option value="mL">Mililiters</option>
+                <option value="L">Liters</option>
+                <option value="g">Grams</option>
+                <option value="lb">Pounds</option>
+                <option value="kg">Killagrams</option>
+                <option value="oz">Ounces</option>
+                <option value="Piece">Piece</option>
+                <option value="Pinch">Pinch</option>
+            </select>
+            
+            <input type="number"
+                class="amount-input"
+                name="calories"
+                step="any"
+                placeholder="Calories"
+                required
+                style="width:65px">
+            
+            <input type="number"
+                class="amount-input"
+                name="protein"
+                step="any"
+                placeholder="Protein(g)"
+                required
+                style="width:75px">
+            
+            <br><br>
+            <button type="submit">Submit</button>
+            
         </form>
     </div>
 </div>
@@ -420,6 +472,54 @@
             console.error("Error inserting recipe:", err);
         }
     });
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    // Handle Ingredient submission
+    document.getElementById("ingredientForm").addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    const ingrName = document.querySelector("#ingredientName").value.trim();
+    const ingrAmount = document.querySelector("input[name='ingr_amount']").value;
+    const ingrUnit = document.querySelector("select[name='ingr-measurement']").value;
+    const calories = document.querySelector("input[name='calories']").value;
+    const protein = document.querySelector("input[name='protein']").value;
+
+    try {
+        const { data: ingrData, error: ingrError } = await window.supabaseClient
+            .from("INGREDIENTS")
+            .insert([{ 
+                Name: ingrName,
+                BaseUnit: ingrUnit,
+                NutritionBaseServing: ingrAmount,
+                Calories: calories,
+                Protein: protein
+            }])
+            .select()
+            .single();
+
+        if (ingrError) throw ingrError;
+
+        console.log("Ingredient inserted:", ingrData);
+        alert("Ingredient saved!");
+
+        closeModal();  // Optional but recommended
+        
+        allIngredients.push(ingrData);
+
+    } catch (err) {
+        console.error("Error inserting ingredient:", err);
+    }
+});
+
 
 
 </script>
