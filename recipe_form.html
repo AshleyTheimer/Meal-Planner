@@ -118,12 +118,22 @@
                     return;
                 }    
                 allIngredients = data;
-            }    
-            loadIngredients();
+        }    
+        loadIngredients();
     </script> 
 </head>
 <body>
-
+<div>
+	<nav>
+	<ul class="container">
+	<li><a href="index.html">Home</a></li>
+	<li><a href="calendar.html">Menu</a></li>
+	<li><a href="recipes.html">Recipes</a></li>
+	<li><a href="inventory.html">Inventory</a></li>
+	</ul>
+	</nav>
+</div>
+    
 <form id="recipeForm">
     <h2>Enter a Recipe</h2>
     <textarea name="recipeName" id="recipeName" placeholder="Recipe Name" required></textarea>
@@ -213,22 +223,23 @@
                 style="width:75px">
             
             
+            <!--Checkbox value corresponds to DIET_TYPES ID value-->
             <p>Not Compatible with These Diets:</p>
-            <input type="checkbox" id="vegan" name="Allergen" value="Vegan">
+            <input type="checkbox" id="vegan" name="Allergen" value=3>
             <label for="html">Vegan</label><br>
-            <input type="checkbox" id="vegetarian" name="Allergen" value="Vegetarian">
+            <input type="checkbox" id="vegetarian" name="Allergen" value=4>
             <label for="html">Vegetarian</label><br>
-            <input type="checkbox" id="noRedMeat" name="Allergen" value="No Red Meat">
+            <input type="checkbox" id="noRedMeat" name="Allergen" value=5>
             <label for="html">No Red Meat</label><br>
-            <input type="checkbox" id="glutenFree" name="Allergen" value="Gluten Free">
+            <input type="checkbox" id="glutenFree" name="Allergen" value=6>
             <label for="html">Gluten Free</label><br>
-            <input type="checkbox" id="noNuts" name="Allergen" value="No Nuts">
+            <input type="checkbox" id="noNuts" name="Allergen" value=8>
             <label for="html">No Nuts</label><br>
-            <input type="checkbox" id="noFish" name="Allergen" value="No Fish">
+            <input type="checkbox" id="noFish" name="Allergen" value=9>
             <label for="html">No Fish</label><br>
-            <input type="checkbox" id="dairyFree" name="Allergen" value="Dairy Free">
+            <input type="checkbox" id="dairyFree" name="Allergen" value=10>
             <label for="html">Dairy Free</label><br>
-            <input type="checkbox" id="kosher" name="Allergen" value="Kosher">
+            <input type="checkbox" id="kosher" name="Allergen" value=11>
             <label for="html">Kosher</label><br>
             
             <br><br>
@@ -495,15 +506,6 @@
     });
     
     
-    
-    
-    
-    
-    
-    
-    
-    
-    
     // Handle Ingredient submission
     document.getElementById("ingredientForm").addEventListener("submit", async function(e) {
     e.preventDefault();
@@ -529,15 +531,32 @@
 
         if (ingrError) throw ingrError;
         
-        const mealType = document.querySelector('input[name="Allergen"]:checked').value;
+        const ingredientId = ingrData.IngredientID;
+
+        // Get selected checkboxes
+        const checkboxes = document.querySelectorAll('input[name="Allergen"]:checked');
+        const selectedValues = Array.from(checkboxes).map(cb => parseInt(cb.value));
+
+        // Only insert if any were selected
+        if (selectedValues.length > 0) {
+
+            const allergenRows = selectedValues.map(dietId => ({
+                IngredientID: ingredientId,
+                DietID: dietId
+            }));
+
+            const { error: allergenError } = await window.supabaseClient
+                .from("ALLERGENS")
+                .insert(allergenRows);
+
+            if (allergenError) throw allergenError;
+        }
 
         console.log("Ingredient inserted:", ingrData);
         alert("Ingredient saved!");
         
         ingredientForm.reset();
-        
-        closeModal();  // Optional but recommended
-        
+        closeModal();
         allIngredients.push(ingrData);
 
     } catch (err) {
