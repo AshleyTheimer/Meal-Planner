@@ -212,6 +212,25 @@
                 required
                 style="width:75px">
             
+            
+            <p>Not Compatible with These Diets:</p>
+            <input type="checkbox" id="vegan" name="Allergen" value="Vegan">
+            <label for="html">Vegan</label><br>
+            <input type="checkbox" id="vegetarian" name="Allergen" value="Vegetarian">
+            <label for="html">Vegetarian</label><br>
+            <input type="checkbox" id="noRedMeat" name="Allergen" value="No Red Meat">
+            <label for="html">No Red Meat</label><br>
+            <input type="checkbox" id="glutenFree" name="Allergen" value="Gluten Free">
+            <label for="html">Gluten Free</label><br>
+            <input type="checkbox" id="noNuts" name="Allergen" value="No Nuts">
+            <label for="html">No Nuts</label><br>
+            <input type="checkbox" id="noFish" name="Allergen" value="No Fish">
+            <label for="html">No Fish</label><br>
+            <input type="checkbox" id="dairyFree" name="Allergen" value="Dairy Free">
+            <label for="html">Dairy Free</label><br>
+            <input type="checkbox" id="kosher" name="Allergen" value="Kosher">
+            <label for="html">Kosher</label><br>
+            
             <br><br>
             <button type="submit">Submit</button>
             
@@ -465,6 +484,8 @@
 
             if (ingredientError) throw ingredientError;
 
+            recipeForm.reset();
+            
             console.log("Recipe and ingredients inserted:", recipeData, ingredientData);
 
             alert("Recipe saved!");
@@ -507,10 +528,14 @@
             .single();
 
         if (ingrError) throw ingrError;
+        
+        const mealType = document.querySelector('input[name="Allergen"]:checked').value;
 
         console.log("Ingredient inserted:", ingrData);
         alert("Ingredient saved!");
-
+        
+        ingredientForm.reset();
+        
         closeModal();  // Optional but recommended
         
         allIngredients.push(ingrData);
