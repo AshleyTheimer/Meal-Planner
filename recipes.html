@@ -68,6 +68,7 @@
 	</div>
 	
 	<div id="recipeResults"></div>
+	<div id="nutritionModal"></div>
 	
 	<script>
 		document.querySelectorAll(".mealType").forEach(button => {
@@ -93,7 +94,7 @@
 					div.style.cursor = "pointer";
 
 					div.onclick = () => {
-						alert("Selected Recipe ID: " + match.RecipeID);
+						loadRecipeDetails(match.RecipeID);
 						// Later you can redirect to a recipe page here
 					};
 
@@ -139,7 +140,7 @@
 						hiddenId.value = match.RecipeID;
 						suggestions.innerHTML = "";
 
-						alert("Selected Recipe ID: " + match.RecipeID);
+						loadRecipeDetails(match.RecipeID);
 					};
 
 					suggestions.appendChild(option);
@@ -148,6 +149,88 @@
 
 		}
 		setupIngredientSearch();
+		
+		async function loadRecipeDetails(recipeID) {
+
+			// Get nutrition from the VIEW
+			const { data: nutrition, error: nutritionError } = await window.supabaseClient
+				.from("recipe_nutrition")
+				.select("*")
+				.eq("RecipeID", recipeID)
+				.single();
+
+			if (nutritionError) {
+				console.error(nutritionError);
+				return;
+			}
+
+			// Get full recipe info (instructions, servings, etc.)
+			const { data: recipe, error: recipeError } = await window.supabaseClient
+				.from("RECIPES")
+				.select("*")
+				.eq("RecipeID", recipeID)
+				.single();
+
+			if (recipeError) {
+				console.error(recipeError);
+				return;
+			}
+
+			displayRecipe(recipe, nutrition);
+		}
+		
+		function displayRecipe(recipe, nutrition) {
+
+			const container = document.getElementById("nutritionModal");
+
+			container.innerHTML = `
+				<div id="printArea" style="border:1px solid black; padding:20px; max-width:600px;">
+					<h2>${recipe.Name}</h2>
+					<p><strong>Category:</strong> ${recipe.Category}</p>
+					<p><strong>Servings:</strong> ${recipe.BaseServings}</p>
+
+					<hr>
+
+					<h3>Nutrition Per Serving</h3>
+					<p><strong>Calories:</strong> ${Number(nutrition.CaloriesPerServing).toFixed(2)}</p>
+					<p><strong>Protein:</strong> ${Number(nutrition.ProteinPerServing).toFixed(2)} g</p>
+
+					<hr>
+
+					<h3>Instructions</h3>
+					<p>${recipe.Instructions}</p>
+
+					<br>
+					<button onclick="printRecipe()">Print Recipe (PDF)</button>
+				</div>
+    `		;
+		}
+		
+		function printRecipe() {
+
+			const printContents = document.getElementById("printArea").innerHTML;
+			const newWindow = window.open("", "", "width=800,height=600");
+
+			newWindow.document.write(`
+				<html>
+					<head>
+						<title>Print Recipe</title>
+						<style>
+							body { font-family: Arial; padding: 20px; }
+							h2 { margin-bottom: 5px; }
+							hr { margin: 15px 0; }
+							button { display: none; }
+						</style>
+					</head>
+					<body>
+						${printContents}
+					</body>
+				</html>
+    `		);
+
+			newWindow.document.close();
+			newWindow.print();
+		}
 		
 	</script>
 	
