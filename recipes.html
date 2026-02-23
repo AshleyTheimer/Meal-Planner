@@ -86,7 +86,7 @@
 				);
 
 				const resultsDiv = document.getElementById("recipeResults");
-				resultsDiv.innerHTML = ""; // clear old results
+				resultsDiv.innerHTML = "";
 
 				matches.forEach(match => {
 					const div = document.createElement("div");
@@ -95,7 +95,6 @@
 
 					div.onclick = () => {
 						loadRecipeDetails(match.RecipeID);
-						// Later you can redirect to a recipe page here
 					};
 
 					resultsDiv.appendChild(div);
