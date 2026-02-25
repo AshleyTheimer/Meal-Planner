@@ -20,6 +20,7 @@
   
 }
 </style>
+
 <body>
 
 <div>
@@ -81,9 +82,6 @@
 				<div class="search-select">
 					<select id="foodSelect">
 						<option value="Select a Search Result...">Select a Search Result...</option>
-					  <option value="Ice cream">Ice cream</option>
-					  <option value="Potatoes">Potatoes</option>
-					  <option value="Meatloaf">Meatloaf</option>
 					  <!-- When new item is clicked, a shortcut to the form will appear -->
 					  <option value="Add New Item...">Add New Item...</option>
 					</select>
@@ -100,10 +98,16 @@
 
 	</div> <!-- end changeMenuWindow-content -->
 	</div> <!-- end modal -->
+	
+	<!-- Supabase -->
+	<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>	
 
   <!-- FullCalendar JS -->
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+  
+  <!-- Local Scripts -->
   <script src="calendar.js"></script>
+  <script src="database.js"></script>
 
 </body>
 </html>

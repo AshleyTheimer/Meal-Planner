@@ -69,6 +69,9 @@ document.addEventListener('DOMContentLoaded', function () {
       buildLeftPanel(selectedEvent);
 
       changeMenuWindow.style.display = "block";
+	  
+	  //Grab the database recipes.
+	  populateFoodDropdown();
     },
 
     // ===============================
@@ -187,6 +190,36 @@ document.addEventListener('DOMContentLoaded', function () {
     selectedRadio.value = newValue;
     selectedRadio.nextElementSibling.textContent = newValue;
   });
+  
+  // ===============================
+// LOAD DROPDOWN FROM DATABASE
+// ===============================
+async function populateFoodDropdown() {
+
+  const select = document.getElementById("foodSelect");
+
+  // Make sure recipes are loaded
+  if (!window.allRecipes || window.allRecipes.length === 0) {
+    await loadRecipes();
+  }
+
+  // Clear dropdown
+  select.innerHTML = '<option value="">Select a Search Result...</option>';
+
+  // Add recipes from database
+  window.allRecipes.forEach(recipe => {
+    const option = document.createElement("option");
+    option.value = recipe.Name;  // or recipe.RecipeID if you prefer
+    option.textContent = recipe.Name;
+    select.appendChild(option);
+  });
+
+  // Add special option at bottom
+  const addOption = document.createElement("option");
+  addOption.value = "add_new";
+  addOption.textContent = "Add New Item...";
+  select.appendChild(addOption);
+}
 
   // ===============================
   // ADD ITEM BUTTON
@@ -205,6 +238,30 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
 });
+
+async function populateFoodDropdown() {
+    await loadRecipes();
+
+    const select = document.getElementById("foodSelect");
+
+    // Clear old options except first placeholder
+    select.innerHTML = '<option value="">Select a Search Result...</option>';
+
+    window.allRecipes.forEach(recipe => {
+        const option = document.createElement("option");
+        option.value = recipe.RecipeID;
+        option.textContent = recipe.Name;
+        select.appendChild(option);
+    });
+
+    // Add "Add New Item..." at bottom
+    const addOption = document.createElement("option");
+    addOption.value = "add_new";
+    addOption.textContent = "Add New Item...";
+    select.appendChild(addOption);
+}
+
+
 
 //print button
 document.getElementById("printCalendar").addEventListener("click", function(){
