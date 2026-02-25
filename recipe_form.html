@@ -300,7 +300,7 @@
                 <option value="c">Cups</option>
                 <option value="Tbsp">Tablespoons</option>
                 <option value="tsp">Teaspoons</option>
-                <option value="fl oz">Fluid Ounces</option>
+                <option value="fl_oz">Fluid Ounces</option>
                 <option value="pt">Pints</option>
                 <option value="qt">Quarts</option>
                 <option value="gal">Gallons</option>
@@ -562,8 +562,6 @@
             //throw new Error("Missing nutrients")
             return null;
         }
-        
-        nameSearchUpdate.textContent = ".";
 
         return {
             CaloriesPerGram: calories / 100,

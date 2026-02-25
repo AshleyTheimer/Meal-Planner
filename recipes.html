@@ -12,6 +12,7 @@
 	</style>
 	<!-- This is a CDN link to the Supabase JavaScript library -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+	<script src="unit_conversion.js"></script>
     <script>
         // Connection to our Specific DB
         if (!window.supabaseClient) {
@@ -104,7 +105,7 @@
 		});
 			
 
-		function setupIngredientSearch() {
+		function setupRecipeSearch() {
 			const input = document.querySelector(".recipe-input");
 			const hiddenId = document.querySelector(".recipe-id");
 			const suggestions = document.querySelector(".suggestions");
@@ -147,22 +148,135 @@
 			});
 
 		}
-		setupIngredientSearch();
+		setupRecipeSearch();
+		
+		
+		
+		
+		//B
+		//R
+		//O
+		//O
+		//K
+		//E
+		//
+		//U
+		//S
+		//E
+		//
+		//T
+		//H
+		//I
+		//S
+		//returns IngredientID, IngredientName, Unit, ScaledQty
+		async function scale_recipe_ingredients(recipeID, numPeople) {
+			const { data, error } = await window.supabaseClient
+				.rpc('get_scaled_recipe_ingredients', {
+					givenrecipeid: recipeID,
+					scalefactor: numPeople
+				});
+
+			if (error) {
+				console.error('Error fetching scaled ingredients:', error);
+				return null;
+			}
+
+			console.log('Scaled ingredients:', data);
+			return data;
+		}
+		
+		
+		
+		
+		async function get_recipe_ingredients_nutrition(recipeID) {
+			const { data, error } = await window.supabaseClient
+				.rpc('get_recipe_ingredients', { givenrecipeid: recipeID });
+
+			if (error) {
+				console.error('Error fetching ingredients:', error);
+				return null;
+			}
+
+			if (!data || data.length === 0) return null;
+
+			const baseServings = data[0].BaseServings;
+
+			let totalCalories = 0;
+			let totalProtein = 0;
+
+			data.forEach(ing => {
+				// Convert recipe amount to ingredient's base unit
+				const qtyInBaseUnit = convertCooking(
+					ing.BaseQtyNeed,      // amount in recipe
+					ing.Unit,             // unit in recipe
+					ing.BaseUnit,         // unit for nutrition
+					ing.Name.toLowerCase() // for density lookup
+				);
+
+				// Nutrition per base serving
+				const caloriesPerUnit = ing.Calories / ing.NutritionBaseServing;
+				const proteinPerUnit = ing.Protein / ing.NutritionBaseServing;
+
+				totalCalories += qtyInBaseUnit * caloriesPerUnit;
+				totalProtein  += qtyInBaseUnit * proteinPerUnit;
+			});
+
+			return {
+				totalCalories,
+				totalProtein,
+				caloriesPerServing: totalCalories / baseServings,
+				proteinPerServing: totalProtein / baseServings
+			};
+		}
+		
+		function caloriesProteinPerServing(recipeIngredients, baseServings) {
+			let totalCalories = 0;
+			let totalProtein = 0;
+
+			recipeIngredients.forEach(ing => {
+
+				// Convert ingredient quantity to grams
+				const qtyInGrams = convertCooking(
+					ing.BaseQtyNeed,
+					ing.Unit,
+					'g',
+					ing.Name?.toLowerCase() || 'other'
+				);
+
+				// Nutrition values are per NutritionBaseServing grams
+				const caloriesPerGram = ing.Calories / ing.NutritionBaseServing;
+				const proteinPerGram  = ing.Protein / ing.NutritionBaseServing;
+
+				totalCalories += qtyInGrams * caloriesPerGram;
+				totalProtein  += qtyInGrams * proteinPerGram;
+			});
+
+			return {
+				totalCalories,
+				totalProtein,
+				caloriesPerServing: totalCalories / baseServings,
+				proteinPerServing: totalProtein / baseServings
+			};
+		}
+		
+		
 		
 		async function loadRecipeDetails(recipeID) {
 
-			// Get nutrition from the VIEW
-			const { data: nutrition, error: nutritionError } = await window.supabaseClient
-				.from("recipe_nutrition")
-				.select("*")
-				.eq("RecipeID", recipeID)
-				.single();
+			//// Get nutrition from the VIEW
+			//const { data: nutrition, error: nutritionError } = await window.supabaseClient
+			//	.from("recipe_nutrition")
+			//	.select("*")
+			//	.eq("RecipeID", recipeID)
+			//	.single();
+//
+			//if (nutritionError) {
+			//	console.error(nutritionError);
+			//	return;
+			//}
 
-			if (nutritionError) {
-				console.error(nutritionError);
-				return;
-			}
-
+			const nutrition = await get_recipe_ingredients_nutrition(recipeID);
+			
 			// Get full recipe info (instructions, servings, etc.)
 			const { data: recipe, error: recipeError } = await window.supabaseClient
 				.from("RECIPES")
@@ -174,9 +288,23 @@
 				console.error(recipeError);
 				return;
 			}
+			
 
 			displayRecipe(recipe, nutrition);
 		}
+		
+		
+
+
+/*
+{
+  totalCalories: 1684,
+  totalProtein: 52,
+  caloriesPerServing: 421,
+  proteinPerServing: 13
+}
+*/
+		
 		
 		function displayRecipe(recipe, nutrition) {
 
@@ -191,8 +319,8 @@
 					<hr>
 
 					<h3>Nutrition Per Serving</h3>
-					<p><strong>Calories:</strong> ${Number(nutrition.CaloriesPerServing).toFixed(2)}</p>
-					<p><strong>Protein:</strong> ${Number(nutrition.ProteinPerServing).toFixed(2)} g</p>
+					<p><strong>Calories:</strong> ${Number(nutrition.caloriesPerServing).toFixed(2)}</p>
+					<p><strong>Protein:</strong> ${Number(nutrition.proteinPerServing).toFixed(2)} g</p>
 
 					<hr>
 
@@ -230,6 +358,12 @@
 			newWindow.document.close();
 			newWindow.print();
 		}
+		async function testNutrition() {
+			const nutrition = await get_recipe_ingredients_nutrition(4);
+			console.log("Test Nutrition Result:", nutrition);
+		}
+
+testNutrition();
 		
 	</script>
 	

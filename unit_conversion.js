@@ -9,17 +9,24 @@ const densities = {
 const volumeUnits = {
     tsp: 1/48,
     tbsp: 1/16,
-    cup: 1,
+    c: 1,
+    fl_oz: 1/8,
+    pt: 2,
+    qt: 4,
+    gal: 16,
     ml: 1/236.588,
     l: 1000/236.588
 };
 
 const weightUnits = {
     g: 1,
-    oz: 28.3495
+    kg: 1000,
+    oz: 28.3495,
+    lb: 453.592
 };
 
-const countUnits = ['piece', 'pieces', 'package', 'packages'];
+
+const countUnits = ['piece', 'package', 'packages'];
 
 function convertCooking(value, fromUnit, toUnit, ingredient = 'other') {
     fromUnit = fromUnit.toLowerCase();
@@ -63,5 +70,5 @@ function convertCooking(value, fromUnit, toUnit, ingredient = 'other') {
 // Example usage:
 console.log(convertCooking(3, 'piece', 'piece'));      // 3
 console.log(convertCooking(2, 'package', 'g'));        // 2 (pass-through)
-console.log(convertCooking(1, 'cup', 'g', 'flour'));   // 125
-console.log(convertCooking(100, 'g', 'cup', 'sugar')); // 0.5
+console.log(convertCooking(1, 'c', 'g', 'flour'));   // 125
+console.log(convertCooking(100, 'g', 'c', 'sugar')); // 0.5
