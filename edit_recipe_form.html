@@ -185,9 +185,9 @@
     
 <form id="recipeForm">
     <h3>Edit the Recipe</h3>
-    <input type = "text" name="recipeName" id="recipeName" placeholder="Recipe Name" required></input>
+    <input type = "text" name="recipeName" id="recipeName" placeholder="Recipe Name" required>
     
-    <input type = "number" name="servings" id="servings" placeholder="Serves" required></input>
+    <input type = "number" name="servings" id="servings" placeholder="Serves" required>
     
     <p>Meal Type:</p>
     <input type="radio" id="breakfast" name="MealType" value="Breakfast" required>
@@ -222,7 +222,9 @@
         <h3>Add New Ingredient</h3>
         
         <form id="ingredientForm">
-            <input name="ingredientName" id="ingredientName" placeholder="Ingredient Name" required></input>
+            <input name="ingredientName" id="ingredientName" placeholder="Ingredient Name" required>
+            <button type="button" onclick="searchIngredient();">Search USDA for Nutrition</button>
+            
             <span id="ingredientSearchSpinner" style="display: none;">
                <span class="spinner"></span> Searching...
             </span>
@@ -245,7 +247,7 @@
                 <option value="c">Cups</option>
                 <option value="Tbsp">Tablespoons</option>
                 <option value="tsp">Teaspoons</option>
-                <option value="fl oz">Fluid Ounces</option>
+                <option value="fl_oz">Fluid Ounces</option>
                 <option value="pt">Pints</option>
                 <option value="qt">Quarts</option>
                 <option value="gal">Gallons</option>
@@ -308,7 +310,6 @@
     // Add first ingredient automatically when page loads
     document.addEventListener("DOMContentLoaded", () => {
         addIngredientRow();
-        setupUSDALookup();
 		loadIngredients();
 		loadRecipes();
 		setupRecipeNameLookup();
@@ -635,7 +636,7 @@
             n.nutrient?.name?.toLowerCase().includes("protein")
         )?.amount
 
-        const nameSearchUpdate = document.getElementById("nameSearchUpdate");
+        const nameSearchUpdate = document.getElementById("ingredientSearchUpdate");
         if (!calories || !protein) {
             //throw new Error("Missing nutrients")
             return null;
@@ -644,72 +645,67 @@
         nameSearchUpdate.textContent = ".";
 
         return {
-            CaloriesPerGram: calories / 100,
-            ProteinPerGram: protein / 100
+            Calories: calories,
+            Protein: protein
         }
     }
     
-	async function setupRecipeNameLookup() {
-    const recipeInput = document.getElementById("searchRecipeName");
-    const nameSearchUpdate = document.getElementById("nameSearchUpdate");
+	let currentSearchId = 0; // prevents old searches overwriting new ones
 
-    let searchTimeout;
-    let currentSearchId = 0;
+    async function doUSDAQuery(query, searchId) {
+        const nameSearchUpdate = document.getElementById("ingredientSearchUpdate");
+        const spinner = document.getElementById("nameSearchUpdateSpinner");
 
-    recipeInput.addEventListener("input", () => {
-        clearTimeout(searchTimeout);
-
-        const query = recipeInput.value.trim();
-
-        if (query.length < 2) {
-            nameSearchUpdate.innerHTML = "";
+        if (query.length < 3) {
+            nameSearchUpdate.textContent = "Please enter at least 3 characters.";
             return;
         }
 
-        searchTimeout = setTimeout(async () => {
-            const searchId = ++currentSearchId;
+        try {
+            spinner.style.display = "block";
+            nameSearchUpdate.textContent = "Searching for ingredient information...";
 
-            try {
-                document.getElementById("ingredientSearchSpinner").style.display = "block";
-                nameSearchUpdate.innerHTML = "Searching recipes...";
+            const foods = await searchUSDA(query);
 
-                const recipes = await searchRecipes(query);
+            if (searchId !== currentSearchId) return; // ignore outdated search
 
-                if (searchId !== currentSearchId) return;
+            spinner.style.display = "none";
 
-                document.getElementById("nameSearchUpdateSpinner").style.display = "none";
-
-                if (!recipes || recipes.length === 0) {
-                    nameSearchUpdate.innerHTML = "No recipes found.";
-                    return;
-                }
-
-                // Show clickable results
-                nameSearchUpdate.innerHTML = recipes
-                    .map(recipe => `
-                        <div class="recipe-result" data-id="${recipe.RecipeID}">
-                            ${recipe.Name}
-                        </div>
-                    `)
-                    .join("");
-
-                // Add click behavior
-                document.querySelectorAll(".recipe-result").forEach(item => {
-                    item.addEventListener("click", () => {
-                        recipeInput.value = item.textContent.trim();
-                        nameSearchUpdate.innerHTML = "";
-                        loadRecipeForEditing(item.dataset.id);
-                    });
-                });
-
-            } catch (err) {
-                console.error("Recipe lookup failed:", err);
-                nameSearchUpdate.innerHTML = "Error retrieving recipes.";
+            if (!foods || foods.length === 0) {
+                nameSearchUpdate.textContent = "No ingredients found yet. Please enter manually.";
+                return;
             }
 
-        }, 400);
-    });
-}
+            const selectedFood = foods[0];
+            const foodDetails = await getFoodDetails(selectedFood.fdcId);
+            const nutrition = extractNutrition(foodDetails);
+
+            if (!nutrition) {
+                nameSearchUpdate.textContent = "Nutrition data incomplete. Please enter manually.";
+                return;
+            }
+
+            const { Calories, Protein } = nutrition;
+
+            document.querySelector('input[name="ingr_amount"]').value = 100;
+            document.querySelector('select[name="ingr-measurement"]').value = "g";
+            document.querySelector("input[name='calories']").value = Calories.toFixed(2);
+            document.querySelector("input[name='protein']").value = Protein.toFixed(2);
+
+            nameSearchUpdate.innerHTML = `Ingredient information for <em>"${foodDetails.description}"</em> loaded.`;
+        } catch (err) {
+            console.error("USDA lookup failed:", err);
+            nameSearchUpdate.textContent = "Unable to retrieve nutrition data. Please enter manually.";
+        }
+    }
+
+    function searchIngredient() {
+        const ingrInput = document.getElementById("ingredientName");
+        const query = ingrInput.value.trim();
+
+        currentSearchId++; // increment search ID to cancel older searches
+        doUSDAQuery(query, currentSearchId);
+    }
 
 async function searchRecipes(query) {
     const { data, error } = await window.supabaseClient
