@@ -185,9 +185,9 @@
     
 <form id="recipeForm">
     <h3>Edit the Recipe</h3>
-    <textarea name="recipeName" id="recipeName" placeholder="Recipe Name" required></textarea>
+    <input type = "text" name="recipeName" id="recipeName" placeholder="Recipe Name" required></input>
     
-    <textarea name="servings" id="servings" placeholder="Serves" required></textarea>
+    <input type = "number" name="servings" id="servings" placeholder="Serves" required></input>
     
     <p>Meal Type:</p>
     <input type="radio" id="breakfast" name="MealType" value="Breakfast" required>
@@ -211,7 +211,7 @@
         placeholder="Enter directions here..." required></textarea>
 
     <br><br>
-    <button type="submit">Submit</button>
+    <button type="submit">Submit Edits</button>
 
 </form>
 
@@ -222,7 +222,7 @@
         <h3>Add New Ingredient</h3>
         
         <form id="ingredientForm">
-            <textarea name="ingredientName" id="ingredientName" placeholder="Ingredient Name" required></textarea>
+            <input name="ingredientName" id="ingredientName" placeholder="Ingredient Name" required></input>
             <span id="ingredientSearchSpinner" style="display: none;">
                <span class="spinner"></span> Searching...
             </span>
@@ -480,9 +480,9 @@
     
     
 
-    // Prevent Enter from submitting form (except inside textarea)
+    // Prevent Enter from submitting form (except inside input)
     document.getElementById("recipeForm").addEventListener("keydown", function(e) {
-        if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") {
+        if (e.key === "Enter" && e.target.tagName !== "input") {
             e.preventDefault();
         }
     });
@@ -594,6 +594,8 @@
         alert("Recipe saved successfully!");
         currentEditingRecipeId = null;
         recipeForm.reset();
+		document.getElementById("searchRecipeName").value = "";
+		document.getElementById("nameSearchUpdate").innerHTML = "";
 
     } catch (err) {
         console.error("Recipe save error:", err);
@@ -694,7 +696,7 @@
                 // Add click behavior
                 document.querySelectorAll(".recipe-result").forEach(item => {
                     item.addEventListener("click", () => {
-                        recipeInput.value = item.textContent;
+                        recipeInput.value = item.textContent.trim();
                         nameSearchUpdate.innerHTML = "";
                         loadRecipeForEditing(item.dataset.id);
                     });
