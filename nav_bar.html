@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <title>Nav Bar</title>
+        <style>
+            @font-face {
+                font-family: "Poppins Title";
+                src: url("Fonts/Poppins-Bold.ttf");
+            }
+            
+            nav {
+                padding-left: 15px;
+                padding-right: 15px;
+                background-color: #00B4D8;
+                left: 0px;
+                z-index: 10;
+                top: 0px;
+                position: fixed;
+                width: 100%;
+                height: 100px;
+                display: flex;
+                justify-content:space-between; 
+                align-items: center;
+            /*    white-space: nowrap;*/
+            }
+            nav right {
+                margin-right: 30px;
+            }
+
+            nav div.nav a img{
+                margin-top: 1px;
+                margin-bottom: 0;
+            }
+
+            div.nav h1{
+                font-size: 250%;
+                margin: 0;
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+            
+            div.nav h1 {
+                color: black;
+                font-family: "Poppins Title";
+                margin-top: 0;
+                margin-bottom: 0;
+            }
+
+            nav a {
+                text-decoration: none;
+                color: black;
+            }
+            div.nav {
+                display: flex;
+                justify-content: flex-start;
+                align-items: center;
+                column-gap: 25px;
+            }
+
+            a.buttons {
+                border-radius: 25px;
+                background-color: white;
+                width: auto;
+                height: auto;
+                padding-left: 20px;
+                padding-right: 20px;
+                margin: 1px;
+                text-decoration: none;
+                text-align: center;
+                color: black;
+                padding: 7px;
+                font-family: "Poppins Reg";
+                font-size: 110%;
+            }
+
+            .current {
+                background-color: #b7f4da;
+            }
+
+            .buttons:hover,
+            .current:hover,
+            .buttons:focus,
+            .current:focus {
+                background-color: #f2d9fb;
+            }
+
+        </style>
+    </head>
+    <body>
+        <nav>
+            <div class="nav">
+                <a href="index.html"><h1>Washington County Jail Menus</h1></a>
+                <div class="buttonsOption">
+                    <a href="index.html" class="buttons">Home</a>
+                    <a href="calendar.html" class="buttons">Menu</a>
+                    <a href="recipes.html" class="buttons">Recipes</a>
+                    <a href="inventory.html" class="buttons">Inventory</a>
+                </div>
+            </div>  
+        </nav>
+    </body>
+</html>
+
+
+
+
+
+

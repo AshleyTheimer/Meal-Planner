@@ -20,6 +20,9 @@
             width: 100%;
             height: 150px;
         }
+        #portions {
+            width: 100%;
+        }
 
         button {
             margin-top: 10px;
@@ -153,6 +156,9 @@
     <input name="recipeName" id="recipeName" placeholder="Recipe Name" required>
     
     <input name="servings" id="servings" placeholder="Serves" required>
+    
+    <br><br>
+    <textarea name="portions" id="portions" placeholder="Portions Per Person"></textarea>
     
     <p>Meal Type:</p>
     <input type="radio" id="breakfast" name="MealType" value="Breakfast" required>
@@ -478,6 +484,7 @@
         const servings = document.querySelector("#servings").value;
         const mealType = document.querySelector('input[name="MealType"]:checked').value;
         const directions = document.getElementById("directions").value.trim();
+        const portions = document.getElementById("portions").value.trim();
         if (!directions) {
             alert("Please enter directions before submitting.");
             return;
@@ -492,7 +499,8 @@
                     Name: recipeName,
                     Category: mealType,
                     BaseServings: servings,
-                    Instructions: directions
+                    Instructions: directions,
+                    PortionPerPerson: portions
                 }])
                 .select()
                 .single();

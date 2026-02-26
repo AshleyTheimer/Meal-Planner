@@ -1,3 +1,4 @@
+
 // ==============================
 // Ingredient Densities (g per cup)
 // Only used for volume ↔ weight conversions
@@ -122,10 +123,3 @@ console.log(convertCooking(100, 'g', 'c', 'sugar')); // 0.5
 console.log(convertToGrams(3.5, 'oz', 'chicken'));  // 99.22 g
 console.log(convertToGrams(2, 'lb', 'rice'));       // 907.18 g
 console.log(convertToGrams(1, 'c', 'broccoli'));    // 91 g
-
-
-
-
-
-
-
