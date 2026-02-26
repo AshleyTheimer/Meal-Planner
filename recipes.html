@@ -150,46 +150,71 @@
 	setupRecipeSearch();
 
 
-	// ===============================
-	// Nutrition Calculation
-	// ===============================
-	async function get_recipe_ingredients_nutrition(recipeID) {
+	// ==============================
+// Nutrition Calculation Loop
+// Handles Count, Weight, and Volume units
+// ==============================
+async function get_recipe_ingredients_nutrition(recipeID) {
+    const { data, error } = await window.supabaseClient
+        .rpc('get_recipe_ingredients', { givenrecipeid: recipeID });
 
-		const { data, error } = await window.supabaseClient
-			.rpc('get_recipe_ingredients', { givenrecipeid: recipeID });
+    if (error) {
+        console.error("RPC ERROR:", error);
+        return null;
+    }
+    if (!data || data.length === 0) return null;
 
-		if (error) {
-			console.error(error);
-			return null;
-		}
-		if (!data || data.length === 0) return null;
+    const baseServings = data[0].BaseServings;
 
-		const baseServings = data[0].BaseServings;
+    let totalCalories = 0;
+    let totalProtein  = 0;
 
-		let totalCalories = 0;
-		let totalProtein = 0;
+    data.forEach(ing => {
 
-		data.forEach(ing => {
+        let ingredientCalories = 0;
+        let ingredientProtein  = 0;
 
-			const qtyInBaseUnit = convertCooking(
-				ing.BaseQtyNeed,
-				ing.Unit,
-				ing.BaseUnit,
-				ing.Name.toLowerCase()
-			);
+        const baseUnit = ing.BaseUnit.toLowerCase();
 
-			const caloriesPerUnit = ing.Calories / ing.NutritionBaseServing;
-			const proteinPerUnit  = ing.Protein  / ing.NutritionBaseServing;
+        // --- COUNT UNITS (piece/package) ---
+        if (countUnits.includes(baseUnit)) {
+            ingredientCalories = ing.BaseQtyNeed * (ing.Calories / ing.NutritionBaseServing);
+            ingredientProtein  = ing.BaseQtyNeed * (ing.Protein  / ing.NutritionBaseServing);
+        }
 
-			totalCalories += qtyInBaseUnit * caloriesPerUnit;
-			totalProtein  += qtyInBaseUnit * proteinPerUnit;
-		});
+        // --- WEIGHT UNITS (g, kg, oz, lb) ---
+        else if (weightUnits[baseUnit]) {
+            const qtyInGrams = convertToGrams(ing.BaseQtyNeed, ing.Unit, ing.Name);
+            const caloriesPerGram = ing.Calories / (ing.NutritionBaseServing * convertToGrams(1, ing.BaseUnit, ing.Name));
+            const proteinPerGram  = ing.Protein / (ing.NutritionBaseServing * convertToGrams(1, ing.BaseUnit, ing.Name));
 
-		return {
-			caloriesPerServing: totalCalories / baseServings,
-			proteinPerServing: totalProtein / baseServings
-		};
-	}
+            ingredientCalories = qtyInGrams * caloriesPerGram;
+            ingredientProtein  = qtyInGrams * proteinPerGram;
+        }
+
+        // --- VOLUME UNITS (tsp, tbsp, c, ml, l, etc.) ---
+        else if (volumeUnits[baseUnit]) {
+            const qtyInBaseVolume = convertCooking(ing.BaseQtyNeed, ing.Unit, ing.BaseUnit, ing.Name);
+            ingredientCalories = qtyInBaseVolume * (ing.Calories / ing.NutritionBaseServing);
+            ingredientProtein  = qtyInBaseVolume * (ing.Protein / ing.NutritionBaseServing);
+        }
+
+        else {
+            console.warn(`Unknown BaseUnit: ${ing.BaseUnit} for ${ing.Name}`);
+        }
+
+        totalCalories += ingredientCalories;
+        totalProtein  += ingredientProtein;
+    });
+
+    const caloriesPerServing = totalCalories / baseServings;
+    const proteinPerServing  = totalProtein / baseServings;
+
+    return {
+        caloriesPerServing,
+        proteinPerServing
+    };
+}
 
 
 	// ===============================
