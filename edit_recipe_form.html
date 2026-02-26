@@ -303,6 +303,7 @@
     
 <script>
     let ingredientCount = 0;
+	let currentEditingRecipeId = null;
 
     // Add first ingredient automatically when page loads
     document.addEventListener("DOMContentLoaded", () => {
@@ -488,44 +489,78 @@
 
     // Handle Recipe submission
     document.getElementById("recipeForm").addEventListener("submit", async function(e) {
-        e.preventDefault();
-        
+    e.preventDefault();
 
-        const ingredientRows = document.querySelectorAll(".ingredient-row");
+    const ingredientRows = document.querySelectorAll(".ingredient-row");
+    const ingredients = [];
 
-        const ingredients = [];
+    ingredientRows.forEach(row => {
+        const amount = row.querySelector('.amount-input').value;
+        const unit = row.querySelector('select').value;
+        const ingredientId = row.querySelector(".ingredient-id").value;
+        const prep = row.querySelector('.prep-input').value;
 
-        ingredientRows.forEach(row => {
-            const amount = row.querySelector('.amount-input').value;
-            const unit = row.querySelector('select').value;
-            const ingredientId = row.querySelector(".ingredient-id").value;
-            const prep = row.querySelector('.prep-input').value;
-
-            if (amount && unit && ingredientId) {
-                ingredients.push({
-                    IngredientID: parseInt(ingredientId),
-                    BaseQtyNeed: parseFloat(amount),
-                    Unit: unit,
-                    PrepAdvance: parseInt(prep) || 0
-                });
-            }
-        });
-
-        const recipeName = document.querySelector("#recipeName").value;
-        const servings = document.querySelector("#servings").value;
-        const mealType = document.querySelector('input[name="MealType"]:checked').value;
-        const directions = document.getElementById("directions").value.trim();
-        if (!directions) {
-            alert("Please enter directions before submitting.");
-            return;
+        if (amount && unit && ingredientId) {
+            ingredients.push({
+                IngredientID: parseInt(ingredientId),
+                BaseQtyNeed: parseFloat(amount),
+                Unit: unit,
+                PrepAdvance: parseInt(prep) || 0
+            });
         }
+    });
 
+    const recipeName = document.querySelector("#recipeName").value.trim();
+    const servings = document.querySelector("#servings").value;
+    const mealType = document.querySelector('input[name="MealType"]:checked')?.value;
+    const directions = document.getElementById("directions").value.trim();
 
-        try {
-            // Insert recipe into DB and get its ID
+    if (!mealType) {
+        alert("Please select a meal type.");
+        return;
+    }
+
+    if (!directions) {
+        alert("Please enter directions.");
+        return;
+    }
+
+    try {
+
+        let recipeId;
+
+        // EDIT MODE
+        if (currentEditingRecipeId) {
+
+            const { error: updateError } = await window.supabaseClient
+                .from("RECIPES")
+                .update({
+                    Name: recipeName,
+                    Category: mealType,
+                    BaseServings: servings,
+                    Instructions: directions
+                })
+                .eq("RecipeID", currentEditingRecipeId);
+
+            if (updateError) throw updateError;
+
+            recipeId = currentEditingRecipeId;
+
+            // Delete old ingredients before reinserting
+            const { error: deleteError } = await window.supabaseClient
+                .from("RECIPE_INGREDIENTS")
+                .delete()
+                .eq("RecipeID", recipeId);
+
+            if (deleteError) throw deleteError;
+
+        } 
+        // CREATE MODE
+        else {
+
             const { data: recipeData, error: recipeError } = await window.supabaseClient
                 .from("RECIPES")
-                .insert([{ 
+                .insert([{
                     Name: recipeName,
                     Category: mealType,
                     BaseServings: servings,
@@ -536,10 +571,12 @@
 
             if (recipeError) throw recipeError;
 
-            const recipeId = recipeData.RecipeID;
+            recipeId = recipeData.RecipeID;
+        }
 
-            // Insert recipe_ingredients into DB with corresponding recipeID
-            const { data: ingredientData, error: ingredientError } = await window.supabaseClient
+        // Insert ingredients
+        if (ingredients.length > 0) {
+            const { error: ingredientError } = await window.supabaseClient
                 .from("RECIPE_INGREDIENTS")
                 .insert(
                     ingredients.map(i => ({
@@ -552,16 +589,17 @@
                 );
 
             if (ingredientError) throw ingredientError;
-
-            recipeForm.reset();
-            
-            console.log("Recipe and ingredients inserted:", recipeData, ingredientData);
-
-            alert("Recipe saved!");
-        } catch (err) {
-            console.error("Error inserting recipe:", err);
         }
-    });
+
+        alert("Recipe saved successfully!");
+        currentEditingRecipeId = null;
+        recipeForm.reset();
+
+    } catch (err) {
+        console.error("Recipe save error:", err);
+        alert("Error saving recipe.");
+    }
+});
     
     //Automatic Ingredient info lookup Functions
     async function searchUSDA(name) {
@@ -688,8 +726,11 @@ async function searchRecipes(query) {
 
 async function loadRecipeForEditing(recipeId) {
 
+    currentEditingRecipeId = recipeId;
+
     try {
-        // Get recipe basic info
+
+        // Get main recipe
         const { data: recipe, error: recipeError } = await window.supabaseClient
             .from("RECIPES")
             .select("*")
@@ -698,18 +739,17 @@ async function loadRecipeForEditing(recipeId) {
 
         if (recipeError) throw recipeError;
 
-        // Prefill main form fields
+        // Prefill main fields
         document.getElementById("recipeName").value = recipe.Name;
         document.getElementById("servings").value = recipe.BaseServings;
         document.getElementById("directions").value = recipe.Instructions;
 
-        // Check the correct meal type radio
         const mealRadio = document.querySelector(
             `input[name="MealType"][value="${recipe.Category}"]`
         );
         if (mealRadio) mealRadio.checked = true;
 
-        // Load ingredients for that recipe
+        // Get ingredients
         const { data: recipeIngredients, error: ingrError } = await window.supabaseClient
             .from("RECIPE_INGREDIENTS")
             .select(`
@@ -723,11 +763,11 @@ async function loadRecipeForEditing(recipeId) {
 
         if (ingrError) throw ingrError;
 
-        // Clear current ingredient rows
+        // Clear current rows
         document.getElementById("ingredientsContainer").innerHTML = "";
         ingredientCount = 0;
 
-        // Rebuild ingredient rows with data
+        // Rebuild ingredient rows
         recipeIngredients.forEach(ingr => {
             addIngredientRow();
 
@@ -738,11 +778,8 @@ async function loadRecipeForEditing(recipeId) {
             lastRow.querySelector("select").value = ingr.Unit;
             lastRow.querySelector(".prep-input").value = ingr.PrepAdvance;
 
-            const input = lastRow.querySelector(".ingredient-input");
-            const hiddenId = lastRow.querySelector(".ingredient-id");
-
-            input.value = ingr.INGREDIENTS.Name;
-            hiddenId.value = ingr.IngredientID;
+            lastRow.querySelector(".ingredient-input").value = ingr.INGREDIENTS.Name;
+            lastRow.querySelector(".ingredient-id").value = ingr.IngredientID;
         });
 
         console.log("Recipe loaded successfully!");
@@ -830,22 +867,20 @@ async function loadRecipeForEditing(recipeId) {
     
     
     // Handle Ingredient submission
-    document.getElementById("ingredientForm").addEventListener("submit", async function(e) {
+  document.getElementById("ingredientForm").addEventListener("submit", async function(e) {
     e.preventDefault();
 
     const ingrName = document.querySelector("#ingredientName").value.trim();
-    const ingrAmount = document.querySelector("input[name='ingr_amount']").value;
-    const ingrUnit = document.querySelector("select[name='ingr-measurement']").value;
     const calories = document.querySelector("input[name='calories']").value;
     const protein = document.querySelector("input[name='protein']").value;
 
     try {
+
+        // Insert ingredient
         const { data: ingrData, error: ingrError } = await window.supabaseClient
             .from("INGREDIENTS")
-            .insert([{ 
+            .insert([{
                 Name: ingrName,
-                BaseUnit: ingrUnit,
-                NutritionBaseServing: ingrAmount,
                 Calories: calories,
                 Protein: protein
             }])
@@ -853,16 +888,14 @@ async function loadRecipeForEditing(recipeId) {
             .single();
 
         if (ingrError) throw ingrError;
-        
+
         const ingredientId = ingrData.IngredientID;
 
-        // Get selected checkboxes
+        // Handle allergens
         const checkboxes = document.querySelectorAll('input[name="Allergen"]:checked');
         const selectedValues = Array.from(checkboxes).map(cb => parseInt(cb.value));
 
-        // Only insert if any were selected
         if (selectedValues.length > 0) {
-
             const allergenRows = selectedValues.map(dietId => ({
                 IngredientID: ingredientId,
                 DietID: dietId
@@ -875,15 +908,14 @@ async function loadRecipeForEditing(recipeId) {
             if (allergenError) throw allergenError;
         }
 
-        console.log("Ingredient inserted:", ingrData);
         alert("Ingredient saved!");
-        
         ingredientForm.reset();
         closeModal();
         allIngredients.push(ingrData);
 
     } catch (err) {
-        console.error("Error inserting ingredient:", err);
+        console.error("Ingredient insert error:", err);
+        alert("Error saving ingredient.");
     }
 });
 
