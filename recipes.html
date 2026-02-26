@@ -4,267 +4,297 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="initial-scale=1.0, width=device-width"/>
 	<title>Recipe Page</title>
+
 	<style>
 		.mealType.active {
 			background-color: crimson;
 			color: white;
 		}
 	</style>
-	<!-- This is a CDN link to the Supabase JavaScript library -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script>
-        // Connection to our Specific DB
-        if (!window.supabaseClient) {
-            window.supabaseClient = window.supabase.createClient(
-                'https://gbbeuosxmibuhffqfpfv.supabase.co',
-                'sb_publishable_8Zi3Wlxr_HmIVB5t_DolMQ_aqrNP1B1'
-            );
-        }
 
-        let allRecipes = [];
-        
-        async function loadRecipes() {
-            const { data, error } = await window.supabaseClient
-                .from("RECIPES")
-                .select("RecipeID, Name, Category")
-                .order("Name");  
-                if (error) {
-                    console.error(error);
-                    return;
-                }    
-				allRecipes = data;
-		}    
+	<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+	<script src="unit_conversion.js"></script>
+
+	<script>
+		if (!window.supabaseClient) {
+			window.supabaseClient = window.supabase.createClient(
+				'https://gbbeuosxmibuhffqfpfv.supabase.co',
+				'sb_publishable_8Zi3Wlxr_HmIVB5t_DolMQ_aqrNP1B1'
+			);
+		}
+
+		let allRecipes = [];
+
+		async function loadRecipes() {
+			const { data, error } = await window.supabaseClient
+				.from("RECIPES")
+				.select("RecipeID, Name, Category")
+				.order("Name");
+
+			if (error) {
+				console.error(error);
+				return;
+			}
+			allRecipes = data;
+		}
 		loadRecipes();
-    </script> 
+	</script>
 </head>
 
 <body>
 	<header><h1>Recipes</h1></header>
-	
+
 	<nav>
 		<ul class="container">
-		<li><a href="index.html">Home</a></li>
-		<li><a href="calendar.html">Menu</a></li>
-		<li><a href="recipes.html">Recipes</a></li>
-		<li><a href="inventory.html">Inventory</a></li>
+			<li><a href="index.html">Home</a></li>
+			<li><a href="calendar.html">Menu</a></li>
+			<li><a href="recipes.html">Recipes</a></li>
+			<li><a href="inventory.html">Inventory</a></li>
 		</ul>
 	</nav>
-	
+
 	<div>
 		<button class="mealType" value="Breakfast">Breakfast</button>
 		<button class="mealType" value="Lunch">Lunch</button>
 		<button class="mealType" value="Dinner">Dinner</button>
 		<button class="mealType" value="Dessert">Dessert</button>
 		<button class="mealType" value="Snack">Snack</button>
+
 		<div class="recipe-search" style="text-align:right">
 			<input type="text"
 				class="recipe-input"
 				placeholder="Recipe Search"
 				autocomplete="off">
 			<input type="hidden" class="recipe-id">
-
-            <div class="suggestions"></div>
+			<div class="suggestions"></div>
 		</div>
 	</div>
-	
+
 	<div id="recipeResults"></div>
 	<div id="nutritionModal"></div>
-	
-	<script>
-		document.querySelectorAll(".mealType").forEach(button => {
-			button.addEventListener("click", function() {
-				document.querySelectorAll(".mealType").forEach(btn => {
-					btn.classList.remove("active");
-				});
 
-				this.classList.add("active");
+<script>
 
-				const category = this.value;
+	// ===============================
+	// Category Filtering
+	// ===============================
+	document.querySelectorAll(".mealType").forEach(button => {
+		button.addEventListener("click", function() {
 
-				const matches = allRecipes.filter(recipe => 
-					recipe.Category === category
-				);
+			document.querySelectorAll(".mealType")
+				.forEach(btn => btn.classList.remove("active"));
 
-				const resultsDiv = document.getElementById("recipeResults");
-				resultsDiv.innerHTML = "";
-				
-				document.getElementById("nutritionModal").innerHTML = "";
+			this.classList.add("active");
 
-				matches.forEach(match => {
-					const div = document.createElement("div");
-					div.textContent = match.Name;
-					div.style.cursor = "pointer";
+			const category = this.value;
 
-					div.onclick = () => {
-						loadRecipeDetails(match.RecipeID);
-					};
+			const matches = allRecipes.filter(recipe =>
+				recipe.Category === category
+			);
 
-					resultsDiv.appendChild(div);
-				});
+			const resultsDiv = document.getElementById("recipeResults");
+			resultsDiv.innerHTML = "";
+			document.getElementById("nutritionModal").innerHTML = "";
 
+			matches.forEach(match => {
+				const div = document.createElement("div");
+				div.textContent = match.Name;
+				div.style.cursor = "pointer";
+				div.onclick = () => loadRecipeDetails(match.RecipeID);
+				resultsDiv.appendChild(div);
 			});
 		});
-			
+	});
 
-		function setupIngredientSearch() {
-			const input = document.querySelector(".recipe-input");
-			const hiddenId = document.querySelector(".recipe-id");
-			const suggestions = document.querySelector(".suggestions");
+	// ===============================
+	// Recipe Search
+	// ===============================
+	function setupRecipeSearch() {
+		const input = document.querySelector(".recipe-input");
+		const hiddenId = document.querySelector(".recipe-id");
+		const suggestions = document.querySelector(".suggestions");
 
-			input.addEventListener("input", () => {
+		input.addEventListener("input", () => {
 
-				const query = input.value.toLowerCase();
-				suggestions.innerHTML = "";
+			const query = input.value.toLowerCase();
+			suggestions.innerHTML = "";
+			if (!query) return;
 
-				if (!query) return;
+			const matches = allRecipes
+				.filter(recipe => recipe.Name.toLowerCase().includes(query))
+				.sort((a, b) => {
+					const aStarts = a.Name.toLowerCase().startsWith(query);
+					const bStarts = b.Name.toLowerCase().startsWith(query);
+					if (aStarts && !bStarts) return -1;
+					if (!aStarts && bStarts) return 1;
+					return a.Name.localeCompare(b.Name);
+				})
+				.slice(0, 6);
 
-				const matches = allRecipes
-					.filter(recipe => recipe.Name.toLowerCase().includes(query))
-					.sort((a, b) => {
-						const aStarts = a.Name.toLowerCase().startsWith(query);
-						const bStarts = b.Name.toLowerCase().startsWith(query);
+			matches.forEach(match => {
+				const option = document.createElement("div");
+				option.textContent = match.Name;
+				option.className = "suggestion-item";
 
-						if (aStarts && !bStarts) return -1;
-						if (!aStarts && bStarts) return 1;
+				option.onclick = () => {
+					input.value = match.Name;
+					hiddenId.value = match.RecipeID;
+					suggestions.innerHTML = "";
+					loadRecipeDetails(match.RecipeID);
+				};
 
-						return a.Name.localeCompare(b.Name);
-					})
-					.slice(0, 6);
-
-				matches.forEach(match => {
-					const option = document.createElement("div");
-					option.textContent = match.Name;
-					option.className = "suggestion-item";
-
-					option.onclick = () => {
-						input.value = match.Name;
-						hiddenId.value = match.RecipeID;
-						suggestions.innerHTML = "";
-
-						loadRecipeDetails(match.RecipeID);
-					};
-
-					suggestions.appendChild(option);
-				});
+				suggestions.appendChild(option);
 			});
+		});
+	}
+	setupRecipeSearch();
 
+
+	// ===============================
+	// Nutrition Calculation
+	// ===============================
+	async function get_recipe_ingredients_nutrition(recipeID) {
+
+		const { data, error } = await window.supabaseClient
+			.rpc('get_recipe_ingredients', { givenrecipeid: recipeID });
+
+		if (error) {
+			console.error(error);
+			return null;
 		}
-		setupIngredientSearch();
-		
-		async function loadRecipeDetails(recipeID) {
+		if (!data || data.length === 0) return null;
 
-			// Get nutrition from the VIEW
-			const { data: nutrition, error: nutritionError } = await window.supabaseClient
-				.from("recipe_nutrition")
-				.select("*")
-				.eq("RecipeID", recipeID)
-				.single();
+		const baseServings = data[0].BaseServings;
 
-			if (nutritionError) {
-				console.error(nutritionError);
-				return;
-			}
+		let totalCalories = 0;
+		let totalProtein = 0;
 
-			// Get full recipe info (instructions, servings, etc.)
-			const { data: recipe, error: recipeError } = await window.supabaseClient
+		data.forEach(ing => {
+
+			const qtyInBaseUnit = convertCooking(
+				ing.BaseQtyNeed,
+				ing.Unit,
+				ing.BaseUnit,
+				ing.Name.toLowerCase()
+			);
+
+			const caloriesPerUnit = ing.Calories / ing.NutritionBaseServing;
+			const proteinPerUnit  = ing.Protein  / ing.NutritionBaseServing;
+
+			totalCalories += qtyInBaseUnit * caloriesPerUnit;
+			totalProtein  += qtyInBaseUnit * proteinPerUnit;
+		});
+
+		return {
+			caloriesPerServing: totalCalories / baseServings,
+			proteinPerServing: totalProtein / baseServings
+		};
+	}
+
+
+	// ===============================
+	// Load Recipe Details
+	// ===============================
+	async function loadRecipeDetails(recipeID) {
+
+		const nutrition = await get_recipe_ingredients_nutrition(recipeID);
+
+		const { data: recipe, error: recipeError } =
+			await window.supabaseClient
 				.from("RECIPES")
 				.select("*")
 				.eq("RecipeID", recipeID)
 				.single();
 
-			if (recipeError) {
-				console.error(recipeError);
-				return;
-			}
-			
-			const { data: ingredients, error: ingredientError } =
-				await window.supabaseClient
-					.from("RECIPE_INGREDIENTS")
-					.select(`
-						BaseQtyNeed,
-						Unit,
-						INGREDIENTS ( Name )
-            `		)
-					.eq("RecipeID", recipeID);
-
-			if (ingredientError) {
-				console.error(ingredientError);
-				return;
-			}
-
-			displayRecipe(recipe, nutrition, ingredients);
+		if (recipeError) {
+			console.error(recipeError);
+			return;
 		}
-		
-		function displayRecipe(recipe, nutrition, ingredients) {
 
-			const container = document.getElementById("nutritionModal");
-			
-			// Build ingredient list
-			const ingredientList = ingredients.map(item => `
-				<li>
-					${item.BaseQtyNeed} ${item.Unit} ${item.INGREDIENTS.Name}
-				</li>
-`			).join("");
+		const { data: ingredients, error: ingredientError } =
+			await window.supabaseClient
+				.from("RECIPE_INGREDIENTS")
+				.select(`
+					BaseQtyNeed,
+					Unit,
+					INGREDIENTS ( Name )
+				`)
+				.eq("RecipeID", recipeID);
 
-			container.innerHTML = `
-				<div id="printArea" style="border:1px solid black; padding:20px; max-width:600px;">
-					<h2>${recipe.Name}</h2>
-					<p><strong>Category:</strong> ${recipe.Category}</p>
-					<p><strong>Servings:</strong> ${recipe.BaseServings}</p>
-
-					<hr>
-
-					<h3>Ingredients</h3>
-					<ul>
-						${ingredientList}
-					</ul>
-
-					<hr>
-
-					<h3>Nutrition Per Serving</h3>
-					<p><strong>Calories:</strong> ${Number(nutrition.CaloriesPerServing).toFixed(2)}</p>
-					<p><strong>Protein:</strong> ${Number(nutrition.ProteinPerServing).toFixed(2)} g</p>
-
-					<hr>
-
-					<h3>Instructions</h3>
-					<p>${recipe.Instructions}</p>
-
-					<br>
-					<button onclick="printRecipe()">Print Recipe (PDF)</button>
-				</div>
-`			;
+		if (ingredientError) {
+			console.error(ingredientError);
+			return;
 		}
-		
-		function printRecipe() {
 
-			const printContents = document.getElementById("printArea").innerHTML;
-			const newWindow = window.open("", "", "width=800,height=600");
+		displayRecipe(recipe, nutrition, ingredients);
+	}
 
-			newWindow.document.write(`
-				<html>
-					<head>
-						<title>Print Recipe</title>
-						<style>
-							body { font-family: Arial; padding: 20px; }
-							h2 { margin-bottom: 5px; }
-							hr { margin: 15px 0; }
-							button { display: none; }
-						</style>
-					</head>
-					<body>
-						${printContents}
-					</body>
-				</html>
-    `		);
 
-			newWindow.document.close();
-			newWindow.print();
-		}
-		
-	</script>
-	
+	// ===============================
+	// Display Recipe
+	// ===============================
+	function displayRecipe(recipe, nutrition, ingredients) {
+
+		const container = document.getElementById("nutritionModal");
+
+		const ingredientList = ingredients.map(item => `
+			<li>${item.BaseQtyNeed} ${item.Unit} ${item.INGREDIENTS.Name}</li>
+		`).join("");
+
+		container.innerHTML = `
+			<div id="printArea" style="border:1px solid black; padding:20px; max-width:600px;">
+				<h2>${recipe.Name}</h2>
+				<p><strong>Category:</strong> ${recipe.Category}</p>
+				<p><strong>Servings:</strong> ${recipe.BaseServings}</p>
+
+				<hr>
+
+				<h3>Ingredients</h3>
+				<ul>${ingredientList}</ul>
+
+				<hr>
+
+				<h3>Nutrition Per Serving</h3>
+				<p><strong>Calories:</strong> ${nutrition ? nutrition.caloriesPerServing.toFixed(2) : "N/A"}</p>
+				<p><strong>Protein:</strong> ${nutrition ? nutrition.proteinPerServing.toFixed(2) : "N/A"} g</p>
+
+				<hr>
+
+				<h3>Instructions</h3>
+				<p>${recipe.Instructions}</p>
+
+				<br>
+				<button onclick="printRecipe()">Print Recipe (PDF)</button>
+			</div>
+		`;
+	}
+
+
+	function printRecipe() {
+
+		const printContents = document.getElementById("printArea").innerHTML;
+		const newWindow = window.open("", "", "width=800,height=600");
+
+		newWindow.document.write(`
+			<html>
+				<head>
+					<title>Print Recipe</title>
+					<style>
+						body { font-family: Arial; padding: 20px; }
+						button { display: none; }
+					</style>
+				</head>
+				<body>
+					${printContents}
+				</body>
+			</html>
+		`);
+
+		newWindow.document.close();
+		newWindow.print();
+	}
+
+</script>
+
 </body>
-
 </html>
-			
