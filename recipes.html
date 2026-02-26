@@ -87,6 +87,8 @@
 
 				const resultsDiv = document.getElementById("recipeResults");
 				resultsDiv.innerHTML = "";
+				
+				document.getElementById("nutritionModal").innerHTML = "";
 
 				matches.forEach(match => {
 					const div = document.createElement("div");
@@ -174,19 +176,48 @@
 				console.error(recipeError);
 				return;
 			}
+			
+			const { data: ingredients, error: ingredientError } =
+				await window.supabaseClient
+					.from("RECIPE_INGREDIENTS")
+					.select(`
+						BaseQtyNeed,
+						Unit,
+						INGREDIENTS ( Name )
+            `		)
+					.eq("RecipeID", recipeID);
 
-			displayRecipe(recipe, nutrition);
+			if (ingredientError) {
+				console.error(ingredientError);
+				return;
+			}
+
+			displayRecipe(recipe, nutrition, ingredients);
 		}
 		
-		function displayRecipe(recipe, nutrition) {
+		function displayRecipe(recipe, nutrition, ingredients) {
 
 			const container = document.getElementById("nutritionModal");
+			
+			// Build ingredient list
+			const ingredientList = ingredients.map(item => `
+				<li>
+					${item.BaseQtyNeed} ${item.Unit} ${item.INGREDIENTS.Name}
+				</li>
+`			).join("");
 
 			container.innerHTML = `
 				<div id="printArea" style="border:1px solid black; padding:20px; max-width:600px;">
 					<h2>${recipe.Name}</h2>
 					<p><strong>Category:</strong> ${recipe.Category}</p>
 					<p><strong>Servings:</strong> ${recipe.BaseServings}</p>
+
+					<hr>
+
+					<h3>Ingredients</h3>
+					<ul>
+						${ingredientList}
+					</ul>
 
 					<hr>
 
@@ -202,7 +233,7 @@
 					<br>
 					<button onclick="printRecipe()">Print Recipe (PDF)</button>
 				</div>
-    `		;
+`			;
 		}
 		
 		function printRecipe() {
