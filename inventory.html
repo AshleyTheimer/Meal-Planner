@@ -1,41 +1,33 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Inventory</title>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Inventory</title>
 
-  <!-- Tabulator CSS -->
-  <link href="https://unpkg.com/tabulator-tables@5.5.0/dist/css/tabulator.min.css" rel="stylesheet">
+	<!-- Tabulator CSS -->
+	<link href="https://unpkg.com/tabulator-tables@5.5.0/dist/css/tabulator.min.css" rel="stylesheet">
 
-  <!-- Your CSS -->
-  <link rel="stylesheet" href="jail.css">
+	<!-- Your CSS -->
+	<link rel="stylesheet" href="jail.css">
+	<link rel="stylesheet" href="nav_bar_style.css">
 </head>
 
 <body>
+	<div id="navbar"></div>
+	<script src="nav_bar.js"></script>
 
-<div>
-	<nav>
-	<ul class="container">
-	<li><a href="index.html">Home</a></li>
-	<li><a href="calendar.html">Menu</a></li>
-	<li><a href="recipes.html">Recipes</a></li>
-	<li><a href="inventory.html">Inventory</a></li>
-	</ul>
-	</nav>
-</div>
+	<div id="example-table"></div>
 
-<div id="example-table"></div>
+	<div>
+		<button id="print-table">Print Table</button>
+	</div>
 
-<div>
-    <button id="print-table">Print Table</button>
-</div>
+	<!-- Tabulator JS -->
+	<script src="https://unpkg.com/tabulator-tables@5.5.0/dist/js/tabulator.min.js"></script>
 
-<!-- Tabulator JS -->
-<script src="https://unpkg.com/tabulator-tables@5.5.0/dist/js/tabulator.min.js"></script>
-
-<!-- Your JS -->
-<script src="inventory.js"></script>
+	<!-- Your JS -->
+	<script src="inventory.js"></script>
 
 </body>
 </html>

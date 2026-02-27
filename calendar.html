@@ -10,29 +10,24 @@
   <!-- FullCalendar CSS -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css">
   
+
+	<style>
+	.fc-timegrid-event {
+	  margin-bottom: 4px;
+	  border-radius: 6px;
+	  padding: 4px;
+
+	}
+	</style>
+
+	<link rel="stylesheet" href="nav_bar_style.css">
 </head>
 
-<style>
-.fc-timegrid-event {
-  margin-bottom: 4px;
-  border-radius: 6px;
-  padding: 4px;
-  
-}
-</style>
-
 <body>
+	<div id="navbar"></div>
+	<script src="nav_bar.js"></script>
 
-<div>
-	<nav>
-	<ul class="container">
-	<li><a href="index.html">Home</a></li>
-	<li><a href="calendar.html">Menu</a></li>
-	<li><a href="recipes.html">Recipes</a></li>
-	<li><a href="inventory.html">Inventory</a></li>
-	</ul>
-	</nav>
-</div>
+
 
 <div id = "calendarContainer">
 

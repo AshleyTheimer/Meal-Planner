@@ -1,13 +1,21 @@
-document.addEventListener("DOMContentLoaded", function () {
+fetch("nav_bar.html")
+.then(res => res.text())
+.then(data => {
+    document.getElementById("navbar").innerHTML = data;
 
-  const currentPage = window.location.pathname.split("/").pop() || "index.html";
+    let currentPage = window.location.pathname.split("/").pop();
 
-  const navLinks = document.querySelectorAll("nav a");
-
-  navLinks.forEach(link => {
-    if (link.getAttribute("href") === currentPage) {
-      link.classList.add("current");
+    if (currentPage === "" || currentPage === "/") {
+        currentPage = "index.html";
     }
-  });
 
+    const navLinks = document.querySelectorAll(".buttonsOption a");
+
+    navLinks.forEach(link => {
+        const linkPage = link.getAttribute("href").split("/").pop();
+
+        if (linkPage === currentPage) {
+            link.classList.add("current");
+        }
+    });
 });
