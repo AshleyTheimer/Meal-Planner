@@ -15,6 +15,7 @@
 
 	<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 	<script src="unit_conversion.js"></script>
+	<script src="deci_to_frac.js"></script>
 
 	<script>
 		if (!window.supabaseClient) {
@@ -102,6 +103,7 @@
 				div.textContent = match.Name;
 				div.style.cursor = "pointer";
 				div.onclick = () => loadRecipeDetails(match.RecipeID);
+				console.log(match.RecipeID);
 				resultsDiv.appendChild(div);
 			});
 		});
@@ -264,7 +266,7 @@ async function get_recipe_ingredients_nutrition(recipeID) {
 		const container = document.getElementById("nutritionModal");
 
 		const ingredientList = ingredients.map(item => `
-			<li>${item.BaseQtyNeed} ${item.Unit} ${item.INGREDIENTS.Name}</li>
+			<li>${decimalToFraction(item.BaseQtyNeed)} ${item.Unit} ${item.INGREDIENTS.Name}</li>
 		`).join("");
 
 		container.innerHTML = `

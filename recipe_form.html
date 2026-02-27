@@ -273,7 +273,8 @@
         </form>
     </div>
 </div>
-    
+
+<script src="deci_to_frac.js"></script>
 <script>
     let ingredientCount = 0;
 
@@ -293,16 +294,18 @@
         row.innerHTML = `
             <label>Ingredient ${ingredientCount}:</label>
 
-            <input type="number"
+            <input type="text"
                 class="amount-input"
                 name="amount_${ingredientCount}"
+                pattern="^\d+(\s\d+\/\d+|\/\d+)?$"
                 step="any"
-                placeholder="Amount"
+                placeholder="Amount(1.5, 1 1/2)"
                 required
-                style="width:60px">
+                style="width:110px"
+                required>
 
             <select name="measurement_${ingredientCount}">
-                <option value="">Select</option>
+                <option value="">Unit</option>
                 <option value="Package">Package</option>
                 <option value="c">Cups</option>
                 <option value="Tbsp">Tablespoons</option>
@@ -473,7 +476,7 @@
             if (amount && unit && ingredientId) {
                 ingredients.push({
                     IngredientID: parseInt(ingredientId),
-                    BaseQtyNeed: parseFloat(amount),
+                    BaseQtyNeed: parseFraction(amount),
                     Unit: unit,
                     PrepAdvance: parseInt(prep) || 0
                 });
@@ -605,7 +608,26 @@
                 return;
             }
 
-            const selectedFood = foods[0];
+            let selectedFood = foods.find(f =>
+                f.description.toLowerCase() === query.toLowerCase()
+            );
+
+            if (!selectedFood) {
+                selectedFood = foods.find(f =>
+                    f.description.toLowerCase().startsWith(query.toLowerCase())
+                );
+            }
+
+            if (!selectedFood) {
+                selectedFood = foods.find(f =>
+                    f.description.toLowerCase().includes(query.toLowerCase())
+                );
+            }
+
+            if (!selectedFood) {
+                selectedFood = foods[0];
+            }
+            
             const foodDetails = await getFoodDetails(selectedFood.fdcId);
             const nutrition = extractNutrition(foodDetails);
 
