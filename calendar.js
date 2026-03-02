@@ -3,7 +3,7 @@ document.addEventListener('DOMContentLoaded', function () {
   let selectedEvent = null;
 
   // ===============================
-  // Modal Elements
+  // MODAL ELEMENTS
   // ===============================
   const changeMenuWindow = document.getElementById("foodchangeMenuWindow");
   const mealItemList = document.getElementById("mealItemList");
@@ -13,9 +13,6 @@ document.addEventListener('DOMContentLoaded', function () {
   const foodSelect = document.getElementById("foodSelect");
   const addItem = document.getElementById("addItem");
 
-  // ===============================
-  // Close Modal
-  // ===============================
   function closeModal() {
     changeMenuWindow.style.display = "none";
     mealItemList.innerHTML = "";
@@ -31,20 +28,39 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   // ===============================
-  // Calendar Setup
+  // MEAL → BASE HOUR
+  // ===============================
+  function getMealBaseHour(meal) {
+    return {
+      breakfast: 0,
+      lunch: 1,
+      dinner: 2
+    }[meal];
+  }
+
+  // ===============================
+  // CALENDAR SETUP
   // ===============================
   const calendarEl = document.getElementById('calendar');
 
   const calendar = new FullCalendar.Calendar(calendarEl, {
+
     initialView: 'timeGridWeek',
-	allDaySlot: false,
+    allDaySlot: false,
     height: "90vh",
     expandRows: true,
+	displayEventTime: false,
     slotMinTime: "00:00:00",
     slotMaxTime: "03:00:00",
     slotDuration: "01:00:00",
-    eventMaxStack: 999,
 
+    headerToolbar: {
+      left: 'prev,next today',
+      center: 'title',
+      right: 'timeGridWeek,dayGridMonth'
+    },
+
+    // Rename time labels to meals
     slotLabelContent: function(arg) {
       const hour = arg.date.getHours();
       if (hour === 0) return { html: "Breakfast" };
@@ -52,6 +68,60 @@ document.addEventListener('DOMContentLoaded', function () {
       if (hour === 2) return { html: "Dinner" };
       return {};
     },
+
+    // ===============================
+    // SAMPLE EVENTS (VERTICAL STACKED)
+    // ===============================
+    events: [
+
+      // Breakfast
+      {
+        id: "1",
+        title: "Pancakes",
+        start: "2026-02-12T00:00:00",
+        end:   "2026-02-12T00:10:00",
+        extendedProps: { meal: "breakfast" }
+      },
+      {
+        id: "2",
+        title: "Cereal",
+        start: "2026-02-12T00:10:00",
+        end:   "2026-02-12T00:20:00",
+        extendedProps: { meal: "breakfast" }
+      },
+      {
+        id: "3",
+        title: "Bacon",
+        start: "2026-02-12T00:20:00",
+        end:   "2026-02-12T00:30:00",
+        extendedProps: { meal: "breakfast" }
+      },
+
+      // Lunch
+      {
+        id: "4",
+        title: "Turkey Sandwich",
+        start: "2026-02-12T01:00:00",
+        end:   "2026-02-12T01:10:00",
+        extendedProps: { meal: "lunch" }
+      },
+
+      // Dinner
+      {
+        id: "5",
+        title: "Spaghetti",
+        start: "2026-02-12T02:00:00",
+        end:   "2026-02-12T02:10:00",
+        extendedProps: { meal: "dinner" }
+      },
+      {
+        id: "6",
+        title: "Meatballs",
+        start: "2026-02-12T02:10:00",
+        end:   "2026-02-12T02:20:00",
+        extendedProps: { meal: "dinner" }
+      }
+    ],
 
     // ===============================
     // EVENT CLICK
@@ -66,42 +136,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
       editorTitle.textContent = `${dayName} - ${mealType}`;
 
-      buildLeftPanel(selectedEvent);
+      buildLeftPanel(date.toISOString().split("T")[0], mealType);
 
       changeMenuWindow.style.display = "block";
-	  
-	  //Grab the database recipes.
-	  populateFoodDropdown();
-    },
-
-    // ===============================
-    // Sample Events
-    // ===============================
-    events: [
-      { id: "1", title: "Pancakes", start: "2026-02-12T00:00:00", end: "2026-02-12T00:10:00", extendedProps: { meal: "breakfast" } },
-      { id: "2", title: "Cereal", start: "2026-02-12T00:10:00", end: "2026-02-12T00:20:00", extendedProps: { meal: "breakfast" } },
-      { id: "3", title: "Bacon", start: "2026-02-12T00:20:00", end: "2026-02-12T00:30:00", extendedProps: { meal: "breakfast" } },
-      { id: "4", title: "Turkey Sandwich", start: "2026-02-12T01:00:00", extendedProps: { meal: "lunch" } },
-      { id: "5", title: "Spaghetti", start: "2026-02-12T02:00:00", end: "2026-02-12T02:08:00", extendedProps: { meal: "dinner" } },
-      { id: "6", title: "Meatballs", start: "2026-02-12T02:08:00", end: "2026-02-12T02:16:00", extendedProps: { meal: "dinner" } },
-	  { id: "7", title: "More Meatballs", start: "2026-02-12T02:16:00", end: "2026-02-12T02:24:00", extendedProps: { meal: "dinner" } },
-	  { id: "8", title: "Mriwbiawbdiawbdiabfiwbowabbifbiwafvwihfhih", start: "2026-02-12T02:24:00", end: "2026-02-12T02:32:00", extendedProps: { meal: "dinner" } },
-	  { id: "9", title: "Meatballs", start: "2026-02-12T02:32:00", end: "2026-02-12T02:40:00", extendedProps: { meal: "dinner" } }
-    ],
-
-    eventContent: function(arg) {
-      const meal = arg.event.extendedProps.meal;
-      return {
-        html: `<div class="meal-item ${meal}">
-                ${arg.event.title}
-              </div>`
-      };
-    },
-
-    headerToolbar: {
-      left: 'prev,next today',
-      center: 'title',
-      right: 'dayGridMonth,timeGridWeek'
+      populateFoodDropdown();
     }
 
   });
@@ -111,13 +149,12 @@ document.addEventListener('DOMContentLoaded', function () {
   // ===============================
   // BUILD LEFT PANEL
   // ===============================
-  function buildLeftPanel(clickedEvent) {
-
-    const mealType = clickedEvent.extendedProps.meal;
+  function buildLeftPanel(dateStr, mealType) {
 
     const allEvents = calendar.getEvents();
+
     const matchingEvents = allEvents.filter(event =>
-      event.startStr === clickedEvent.startStr &&
+      event.startStr.startsWith(dateStr) &&
       event.extendedProps.meal === mealType
     );
 
@@ -133,7 +170,7 @@ document.addEventListener('DOMContentLoaded', function () {
       input.name = "mealItem";
       input.value = event.title;
 
-      if (event.id === clickedEvent.id) {
+      if (selectedEvent && event.id === selectedEvent.id) {
         input.checked = true;
       }
 
@@ -148,7 +185,8 @@ document.addEventListener('DOMContentLoaded', function () {
       removeBtn.addEventListener("click", function(e) {
         e.stopPropagation();
         event.remove();
-        buildLeftPanel(clickedEvent);
+        rebuildMealTimes(dateStr, mealType);
+        buildLeftPanel(dateStr, mealType);
       });
 
       label.appendChild(input);
@@ -160,110 +198,99 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // ===============================
-  // SAVE BUTTON
+  // REBUILD TIMES AFTER DELETE
   // ===============================
-  saveBtn.addEventListener("click", function () {
+  function rebuildMealTimes(dateStr, mealType) {
 
-    const selectedRadio = document.querySelector('input[name="mealItem"]:checked');
+    const baseHour = getMealBaseHour(mealType);
 
-    if (selectedRadio && selectedEvent) {
-      selectedEvent.setProp("title", selectedRadio.value);
-    }
+    const events = calendar.getEvents().filter(e =>
+      e.startStr.startsWith(dateStr) &&
+      e.extendedProps.meal === mealType
+    );
 
-    closeModal();
+    events.sort((a, b) => a.start - b.start);
+
+    events.forEach((event, index) => {
+
+      const start = new Date(`${dateStr}T00:00:00`);
+      start.setHours(baseHour);
+      start.setMinutes(index * 10);
+
+      const end = new Date(start);
+      end.setMinutes(start.getMinutes() + 10);
+
+      event.setStart(start);
+      event.setEnd(end);
+    });
+  }
+
+  // ===============================
+  // ADD ITEM
+  // ===============================
+  addItem.addEventListener("click", function () {
+
+    if (!selectedEvent) return;
+
+    const dateStr = selectedEvent.startStr.split("T")[0];
+    const mealType = selectedEvent.extendedProps.meal;
+    const baseHour = getMealBaseHour(mealType);
+
+    const existing = calendar.getEvents().filter(e =>
+      e.startStr.startsWith(dateStr) &&
+      e.extendedProps.meal === mealType
+    );
+
+    const index = existing.length;
+
+    const start = new Date(`${dateStr}T00:00:00`);
+    start.setHours(baseHour);
+    start.setMinutes(index * 10);
+
+    const end = new Date(start);
+    end.setMinutes(start.getMinutes() + 10);
+
+    calendar.addEvent({
+      title: "New Item",
+      start: start,
+      end: end,
+      extendedProps: { meal: mealType }
+    });
+
+    buildLeftPanel(dateStr, mealType);
   });
 
-  // ===============================
-  // DROPDOWN UPDATE
-  // ===============================
-  foodSelect.addEventListener("change", function () {
+});
 
-    const selectedRadio = document.querySelector('input[name="mealItem"]:checked');
-
-    if (!selectedRadio) {
-      alert("Please select a food item on the left first.");
-      return;
-    }
-
-    const newValue = this.value;
-
-    selectedRadio.value = newValue;
-    selectedRadio.nextElementSibling.textContent = newValue;
-  });
-  
-  // ===============================
+// ===============================
 // LOAD DROPDOWN FROM DATABASE
 // ===============================
 async function populateFoodDropdown() {
 
   const select = document.getElementById("foodSelect");
 
-  // Make sure recipes are loaded
   if (!window.allRecipes || window.allRecipes.length === 0) {
     await loadRecipes();
   }
 
-  // Clear dropdown
   select.innerHTML = '<option value="">Select a Search Result...</option>';
 
-  // Add recipes from database
   window.allRecipes.forEach(recipe => {
     const option = document.createElement("option");
-    option.value = recipe.Name;  // or recipe.RecipeID if you prefer
+    option.value = recipe.Name;
     option.textContent = recipe.Name;
     select.appendChild(option);
   });
 
-  // Add special option at bottom
   const addOption = document.createElement("option");
   addOption.value = "add_new";
   addOption.textContent = "Add New Item...";
   select.appendChild(addOption);
 }
 
-  // ===============================
-  // ADD ITEM BUTTON
-  // ===============================
-  addItem.addEventListener("click", function () {
-
-    calendar.addEvent({
-      title: "New Item",
-      start: selectedEvent.start,
-      extendedProps: {
-        meal: selectedEvent.extendedProps.meal
-      }
-    });
-
-    buildLeftPanel(selectedEvent);
-  });
-
-});
-
-async function populateFoodDropdown() {
-    await loadRecipes();
-
-    const select = document.getElementById("foodSelect");
-
-    // Clear old options except first placeholder
-    select.innerHTML = '<option value="">Select a Search Result...</option>';
-
-    window.allRecipes.forEach(recipe => {
-        const option = document.createElement("option");
-        option.value = recipe.RecipeID;
-        option.textContent = recipe.Name;
-        select.appendChild(option);
-    });
-
-    // Add "Add New Item..." at bottom
-    const addOption = document.createElement("option");
-    addOption.value = "add_new";
-    addOption.textContent = "Add New Item...";
-    select.appendChild(addOption);
-}
-
-
-
-//print button
+// ===============================
+// PRINT BUTTON
+// ===============================
 document.getElementById("printCalendar").addEventListener("click", function(){
    window.print();
 });
