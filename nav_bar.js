@@ -1,21 +1,27 @@
-fetch("nav_bar.html")
-.then(res => res.text())
-.then(data => {
-    document.getElementById("navbar").innerHTML = data;
+document.getElementById("navbar").innerHTML = `
+  <nav>
+    <div class="nav">
+      <a href="index.html"><h1>Washington County Jail Menus</h1></a>
+      <div class="buttonsOption">
+        <a href="index.html" class="buttons">Home</a>
+        <a href="calendar.html" class="buttons">Menu</a>
+        <a href="recipes.html" class="buttons">Recipes</a>
+        <a href="inventory.html" class="buttons">Inventory</a>
+      </div>
+    </div>
+  </nav>
+`;
 
-    let currentPage = window.location.pathname.split("/").pop();
+// Highlight the current page
+let currentPage = window.location.pathname.split("/").pop();
+if (currentPage === "" || currentPage === "/") {
+    currentPage = "index.html";
+}
 
-    if (currentPage === "" || currentPage === "/") {
-        currentPage = "index.html";
+const navLinks = document.querySelectorAll(".buttonsOption a");
+navLinks.forEach(link => {
+    const linkPage = link.getAttribute("href").split("/").pop();
+    if (linkPage === currentPage) {
+        link.classList.add("current");
     }
-
-    const navLinks = document.querySelectorAll(".buttonsOption a");
-
-    navLinks.forEach(link => {
-        const linkPage = link.getAttribute("href").split("/").pop();
-
-        if (linkPage === currentPage) {
-            link.classList.add("current");
-        }
-    });
 });

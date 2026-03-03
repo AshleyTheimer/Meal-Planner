@@ -197,6 +197,8 @@
     <label for="html">Dessert</label><br>
     <input type="radio" id="side" name="MealType" value="Side" required>
     <label for="html">Side</label><br>
+    <input type="radio" id="drink" name="MealType" value="Drink" required>
+    <label for="html">Drink</label><br>
 
     <h3>Ingredients</h3>
     <div id="ingredientsContainer"></div>
@@ -276,6 +278,8 @@
             
             <!--Checkbox value corresponds to DIET_TYPES ID value-->
             <p>Not Compatible with These Diets:</p>
+            <input type="checkbox" id="bag" name="Allergen" value=2>
+            <label for="html">Finger Food/Bag/Styro</label><br>
             <input type="checkbox" id="vegan" name="Allergen" value=3>
             <label for="html">Vegan</label><br>
             <input type="checkbox" id="vegetarian" name="Allergen" value=4>
@@ -284,14 +288,16 @@
             <label for="html">No Red Meat</label><br>
             <input type="checkbox" id="glutenFree" name="Allergen" value=6>
             <label for="html">Gluten Free</label><br>
+            <input type="checkbox" id="noTomato" name="Allergen" value=7>
+            <label for="html">No Tomato</label><br>
             <input type="checkbox" id="noNuts" name="Allergen" value=8>
             <label for="html">No Nuts</label><br>
             <input type="checkbox" id="noFish" name="Allergen" value=9>
             <label for="html">No Fish</label><br>
             <input type="checkbox" id="dairyFree" name="Allergen" value=10>
             <label for="html">Dairy Free</label><br>
-            <input type="checkbox" id="kosher" name="Allergen" value=11>
-            <label for="html">Kosher</label><br>
+            <input type="checkbox" id="sugarFree" name="Allergen" value=11>
+            <label for="html">Sugar Free</label><br>
             
             <br><br>
             <button type="submit">Submit</button>
@@ -325,14 +331,11 @@
             <label>Ingredient ${ingredientCount}:</label>
 
             <input type="text"
-                class="amount-input"
-                name="amount_${ingredientCount}"
-                pattern="^\d+(\s\d+\/\d+|\/\d+)?$"
-                step="any"
-                placeholder="Amount(1.5, 1 1/2)"
-                required
-                style="width:110px"
-                required>
+               class="amount-input"
+               name="amount_${ingredientCount}"
+               placeholder="Amount(1.5, 1 1/2)"
+               style="width:110px"
+               required>
 
             <select name="measurement_${ingredientCount}">
                 <option value="">Unit</option>
@@ -381,6 +384,31 @@
         container.appendChild(row);
 
         setupIngredientSearch(row);
+        
+        const inputEl = row.querySelector(".amount-input");
+        inputEl.addEventListener("input", () => {
+            if (isValidAmount(inputEl.value)) {
+                inputEl.style.borderColor = "green"; // valid
+            } else {
+                inputEl.style.borderColor = "red"; // invalid
+            }
+        });
+    }
+    
+    function isValidAmount(input) {
+        // Remove leading/trailing spaces
+        input = input.trim();
+
+        // Matches decimal or integer
+        const decimalOrInt = /^\d+(\.\d+)?$/;
+
+        // Matches fraction like 1/2
+        const fraction = /^\d+\/\d+$/;
+
+        // Matches mixed number like 1 1/2
+        const mixed = /^\d+\s\d+\/\d+$/;
+
+        return decimalOrInt.test(input) || fraction.test(input) || mixed.test(input);
     }
     
     
