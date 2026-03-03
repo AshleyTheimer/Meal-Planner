@@ -6,7 +6,7 @@ if (!window.supabaseClient) {
         'https://gbbeuosxmibuhffqfpfv.supabase.co',
         'sb_publishable_8Zi3Wlxr_HmIVB5t_DolMQ_aqrNP1B1'
     );
-}
+};
 
 // Store all recipes globally
 window.allRecipes = [];
@@ -24,5 +24,20 @@ window.loadRecipes = async function () {
     }
 
     window.allRecipes = data;
+};
+
+// Load events from database
+window.loadEvents = async function () {
+    const { data, error } = await window.supabaseClient
+        .from("EVENT_ITEMS")
+        .select("EVENTID, RecipeID, start, meal")
+        .order("start");
+
+    if (error) {
+        console.error("Error loading food items:", error);
+        return;
+    }
+
+    return data;
 };
 });
