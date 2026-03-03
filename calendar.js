@@ -47,6 +47,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     height: "90vh",
     expandRows: true,
     displayEventTime: false,
+	firstDay: 1,
     slotMinTime: "00:00:00",
     slotMaxTime: "03:00:00",
     slotDuration: "01:00:00",
