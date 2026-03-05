@@ -1,108 +1,100 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Calendar</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calendar</title>
 
-  <!-- Local CSS File -->
-  <link rel="stylesheet" href="jail.css">
-  <!-- FullCalendar CSS -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css">
-  
+<link rel="stylesheet" href="jail.css">
+<link rel="stylesheet" href="nav_bar_style.css">
 
-	<style>
-	.fc-timegrid-event {
-	  margin-bottom: 4px;
-	  border-radius: 6px;
-	  padding: 4px;
-	}
-	</style>
+<link rel="stylesheet"
+href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css">
 
-	<link rel="stylesheet" href="nav_bar_style.css">
+<style>
+.fc-timegrid-event{
+  margin-bottom:4px;
+  border-radius:6px;
+  padding:4px;
+}
+</style>
+
 </head>
 
 <body>
-	<div id="navbar"></div>
-	<script src="nav_bar.js"></script>
 
+<div id="navbar"></div>
+<script src="nav_bar.js"></script>
 
+<div id="calendarContainer">
+<div id="calendar"></div>
+</div>
 
-<div id = "calendarContainer">
+<button id="printCalendar">Print Calendar</button>
 
-<!-- Actual Calendar -->
-	<div id="calendar"></div>
+<!-- ========================= -->
+<!-- FOOD EDIT MODAL -->
+<!-- ========================= -->
+
+<div id="foodchangeMenuWindow" class="changeMenuWindow">
+
+<div class="changeMenuWindow-content">
+
+<span class="close">&times;</span>
+<h2>Swap Food Items</h2>
+
+<div class="editor-layout">
+
+<div class="meal-items">
+<h3>Current Items (<span id="editorTitle"></span>)</h3>
+<div id="mealItemList"></div>
+<button id="addItem">Add Item</button>
+</div>
+
+<div class="search-panel">
+
+<h3>Find Replacement</h3>
+
+<div class="search-row">
+
+<input type="text" id="searchInput" placeholder="Search food...">
+
+<select id="categoryFilter">
+<option value="">All</option>
+<option value="entree">Entree</option>
+<option value="side">Side</option>
+<option value="dessert">Dessert</option>
+</select>
 
 </div>
-	
-	<div>
-    <button id="printCalendar">Print Calendar</button>
-	</div>
-	
-	<!-- Popup changeMenuWindow -->
-	<div id="foodchangeMenuWindow" class="changeMenuWindow">
-	<div class="changeMenuWindow-content">
-		
-		<span class="close">&times;</span>
-		<h2>Swap Food Items</h2>
-		
-		<div class="editor-layout">
 
-		  <!-- LEFT SIDE: Current Meal Items -->
-		  <div class="meal-items">
-			<h3>Current Items (<span id="editorTitle"></span>)</h3>
-			<div id="mealItemList">
-			  <!-- JS injects Monday Dinner items here -->
-			</div>
-			<button id="addItem">Add Item</button>
-		  </div>
+<div class="search-select">
 
-		  <!-- RIGHT SIDE: Replacement Search -->
-		  <div class="search-panel">
-			<h3>Find Replacement for</h3>
-			
-			<div class="search-row">
-				<input type="text" id="searchInput" placeholder="Search food..." />
+<select id="foodSelect">
+<option value="">Select a Search Result...</option>
+</select>
 
-				<select id="categoryFilter">
-				  <option value="">All</option>
-				  <option value="entree">Entree</option>
-				  <option value="side">Side</option>
-				  <option value="dessert">Dessert</option>
-				</select>
-			</div> <!-- end search row -->
+<div id="searchResults"></div>
 
-				<!-- Container for replacement selection -->
-				<div class="search-select">
-					<select id="foodSelect">
-						<option value="Select a Search Result...">Select a Search Result...</option>
-					  <!-- When new item is clicked, a shortcut to the form will appear -->
-					  <option value="Add New Item...">Add New Item...</option>
-					</select>
-			
-					<div id="searchResults"></div>
-				</div>
+</div>
 
-		  </div> <!-- end search panel -->
-		  
-		  <!-- Save button at bottom of right panel -->
-			<button id="saveFood">Save</button>
+<button id="saveFood">Save</button>
 
-		</div> <!-- end editor-layout -->
+</div>
+</div>
+</div>
+</div>
 
-	</div> <!-- end changeMenuWindow-content -->
-	</div> <!-- end modal -->
-	
-	<!-- Supabase -->
-	<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>	
+<!-- ========================= -->
+<!-- LIBRARIES -->
+<!-- ========================= -->
 
-  <!-- FullCalendar JS -->
-  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
-  
-  
-  <!-- Local Scripts -->
-  <script src="database.js"></script>
-  <script src="calendar.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+
+<script src="database.js"></script>
+<script src="calendar.js"></script>
 
 </body>
 </html>
