@@ -46,16 +46,16 @@
     
     <script type="module">
         const { data, error } = await window.supabaseClient
-            .from("SAVED_MEAL_PLANS")
-            .select(`
-                Category,
-                DayID,
-                DIET_TYPES (DietID, Name),
-                SAVED_SECTIONS (
-                    RECIPES (RecipeID, Name)
-                )
-            `)
-            .neq("Category", "Breakfast");
+          .from("SAVED_MEAL_PLANS")
+          .select(`
+              Category,
+              DayID,
+              DIET_TYPES (DietID, Name, CurrentServings),
+              SAVED_SECTIONS (
+                  RECIPES (RecipeID, Name)
+              )
+          `)
+          .neq("Category", "Breakfast");
 
         if (error) {
             console.error(error);
@@ -64,23 +64,36 @@
         const tableData = {};
 
         data.forEach(row => {
-            const diet = row.DIET_TYPES.Name;
-            const day = row.DayID; 
-            let category = row.Category; 
+            // DIET_TYPES is a single object, so wrap it in an array
+            const dietTypes = row.DIET_TYPES && row.DIET_TYPES.CurrentServings > 0
+                ? [row.DIET_TYPES]
+                : [];
 
-            if (category === "Lunch") { category = "(L)"; }
-            if (category === "Dinner") { category = "(D)"; }
+            dietTypes.forEach(diet => {
+                const dietName = diet.Name;
+                const day = row.DayID;
+                let category = row.Category;
 
-            const recipes = row.SAVED_SECTIONS.map(r => r.RECIPES.Name);
+                if (category === "Lunch") category = "(L)";
+                if (category === "Dinner") category = "(D)";
 
-            if (!tableData[diet]) tableData[diet] = {};
-            if (!tableData[diet][day]) tableData[diet][day] = [];
+                // Make sure SAVED_SECTIONS is an array and RECIPES is array
+                const recipes = Array.isArray(row.SAVED_SECTIONS)
+                    ? row.SAVED_SECTIONS.flatMap(
+                        s => Array.isArray(s.RECIPES) ? s.RECIPES.map(r => r.Name) : []
+                    )
+                    : [];
 
-            recipes.forEach(recipe => {
-                tableData[diet][day].push(`${category}: ${recipe}`);
+                if (!tableData[dietName]) tableData[dietName] = {};
+                if (!tableData[dietName][day]) tableData[dietName][day] = [];
+
+                recipes.forEach(recipe => {
+                    tableData[dietName][day].push(`${category}: ${recipe}`);
+                });
             });
         });
 
+        // Populate HTML table
         const tbody = document.querySelector("#mealTable tbody");
 
         Object.entries(tableData).forEach(([diet, days]) => {
