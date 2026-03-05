@@ -6,7 +6,7 @@ if (!window.supabaseClient) {
         'https://gbbeuosxmibuhffqfpfv.supabase.co',
         'sb_publishable_8Zi3Wlxr_HmIVB5t_DolMQ_aqrNP1B1'
     );
-};
+}
 
 // Store all recipes globally
 window.allRecipes = [];

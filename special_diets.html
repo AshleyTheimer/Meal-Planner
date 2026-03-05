@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Inventory</title>
+
+
+	<!-- Your CSS -->
+	<link rel="stylesheet" href="jail.css">
+	<link rel="stylesheet" href="nav_bar_style.css">
+    
+    <!-- This is a CDN link to the Supabase JavaScript library -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        // Connection to our Specific DB
+        if (!window.supabaseClient) {
+            window.supabaseClient = window.supabase.createClient(
+                'https://gbbeuosxmibuhffqfpfv.supabase.co',
+                'sb_publishable_8Zi3Wlxr_HmIVB5t_DolMQ_aqrNP1B1'
+            );
+        }
+    </script>
+</head>
+
+<body>
+	<div id="navbar"></div>
+	<script src="nav_bar.js"></script>
+    <table id="mealTable">
+        <thead>
+            <tr>
+                <th>Diet</th>
+                <th>Monday</th>
+                <th>Tuesday</th>
+                <th>Wednesday</th>
+                <th>Thursday</th>
+                <th>Friday</th>
+                <th>Saturday</th>
+                <th>Sunday</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+    
+    
+    
+    <script type="module">
+        const { data, error } = await window.supabaseClient
+            .from("SAVED_MEAL_PLANS")
+            .select(`
+                Category,
+                DayID,
+                DIET_TYPES (DietID, Name),
+                SAVED_SECTIONS (
+                    RECIPES (RecipeID, Name)
+                )
+            `)
+            .neq("Category", "Breakfast");
+
+        if (error) {
+            console.error(error);
+        }
+
+        const tableData = {};
+
+        data.forEach(row => {
+            const diet = row.DIET_TYPES.Name;
+            const day = row.DayID; 
+            let category = row.Category; 
+
+            if (category === "Lunch") { category = "(L)"; }
+            if (category === "Dinner") { category = "(D)"; }
+
+            const recipes = row.SAVED_SECTIONS.map(r => r.RECIPES.Name);
+
+            if (!tableData[diet]) tableData[diet] = {};
+            if (!tableData[diet][day]) tableData[diet][day] = [];
+
+            recipes.forEach(recipe => {
+                tableData[diet][day].push(`${category}: ${recipe}`);
+            });
+        });
+
+        const tbody = document.querySelector("#mealTable tbody");
+
+        Object.entries(tableData).forEach(([diet, days]) => {
+            const row = document.createElement("tr");
+            row.innerHTML = `<td>${diet}</td>`;
+
+            for (let i = 0; i < 7; i++) {
+                const cell = document.createElement("td");
+                if (days[i]) {
+                    cell.innerHTML = days[i].join("<br>");
+                }
+                row.appendChild(cell);
+            }
+
+            tbody.appendChild(row);
+        });
+    </script>
+</body>
+</html>
