@@ -16,7 +16,7 @@ function getMealBaseHour(meal) {
 
 // Helper: format meal for DB enum
 function formatMealEnum(meal) {
-  return meal.charAt(0).toUpperCase() + meal.slice(1);
+  return meal.charAt(0).toUpperCase() + meal.slice(1).toLowerCase();
 }
 
 // ===============================
@@ -171,15 +171,10 @@ async function populateCalendar() {
   sections.forEach(section => {
     const meal = section.MealTime.toLowerCase();
     const baseHour = getMealBaseHour(meal);
-    const dateStr = `${year}-${String(section.Month).padStart(2, "0")}-${String(section.Day).padStart(2, "0")}`;
 
     section.MENU_ITEMS?.forEach((item, index) => {
-      const start = new Date(`${dateStr}T00:00:00`);
-      start.setHours(baseHour);
-      start.setMinutes(index * 10);
-
-      const end = new Date(start);
-      end.setMinutes(start.getMinutes() + 10);
+      const start = new Date(year, section.Month - 1, section.Day, baseHour, index * 10);
+      const end = new Date(start.getTime() + 10 * 60 * 1000);
 
       calendar.addEvent({
         id: `${section.SectionID}-${item.RecipeID}`,
@@ -276,7 +271,7 @@ async function loadRecipes() {
 
 function populateFoodDropdown() {
   const select = document.getElementById("foodSelect");
-  select.innerHTML = '<option value="">Select recipe...</option>';
+  select.innerHTML = '<option value="">Select a recipe...</option>';
   window.allRecipes.forEach(r => {
     const opt = document.createElement("option");
     opt.value = r.RecipeID;
@@ -296,10 +291,8 @@ document.getElementById("addItem").addEventListener("click", async () => {
   if (!recipeID) return alert("Select a recipe first");
 
   const date = new Date(selectedEvent.start);
-  let meal = selectedEvent.extendedProps.meal;
-
-  // Convert to proper enum case if needed (check DB enum values: 'Breakfast', 'Lunch', 'Dinner')
-  const enumMeal = meal.charAt(0).toUpperCase() + meal.slice(1).toLowerCase();
+  const meal = selectedEvent.extendedProps.meal;
+  const enumMeal = formatMealEnum(meal);
 
   let sectionID = selectedEvent.extendedProps.SectionID;
   const month = date.getMonth() + 1;
@@ -309,7 +302,6 @@ document.getElementById("addItem").addEventListener("click", async () => {
   // CHECK OR CREATE MENU SECTION
   // ------------------------------
   try {
-    // Look for an existing section
     const { data: existingSection, error: checkError } = await supabaseClient
       .from("MENU_SECTION")
       .select("SectionID")
@@ -319,14 +311,12 @@ document.getElementById("addItem").addEventListener("click", async () => {
       .single();
 
     if (checkError && checkError.code !== "PGRST116") {
-      // PGRST116 = no rows found (not an error)
       throw checkError;
     }
 
     if (existingSection) {
       sectionID = existingSection.SectionID;
     } else {
-      // Create new section
       const { data: newSection, error: insertError } = await supabaseClient
         .from("MENU_SECTION")
         .insert({ Month: month, Day: day, MealTime: enumMeal })
@@ -348,9 +338,8 @@ document.getElementById("addItem").addEventListener("click", async () => {
   // ------------------------------
   // ADD EVENT TO CALENDAR
   // ------------------------------
-  const start = new Date(selectedEvent.start);
-  start.setMinutes(Math.random() * 50);
-  const end = new Date(start.getTime() + 10 * 60 * 1000); // 10 min
+  const start = new Date(date.getFullYear(), month - 1, day, getMealBaseHour(meal), Math.floor(Math.random() * 50));
+  const end = new Date(start.getTime() + 10 * 60 * 1000);
 
   const recipe = window.allRecipes.find(r => r.RecipeID == recipeID);
 
@@ -366,9 +355,12 @@ document.getElementById("addItem").addEventListener("click", async () => {
   // ------------------------------
   draftChanges.push({ type: "add", RecipeID: recipeID, SectionID: sectionID });
 
-  // REFRESH LEFT PANEL
   buildLeftPanel(start.toISOString().split("T")[0], meal);
 });
+
+// ===============================
+// SAVE MENU CHANGES
+// ===============================
 
 async function saveMenuChanges() {
   if (draftChanges.length === 0) {
