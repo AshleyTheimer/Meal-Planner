@@ -4,6 +4,8 @@
 let calendar;
 let selectedEvent = null;
 let draftChanges = []; // pending changes before save
+let isPopulating = false; // Flag to prevent multiple simultaneous population calls
+let populateTimeout = null; // Timeout for debouncing
 
 // ===============================
 // MEAL SLOT → CALENDAR HOUR
@@ -75,8 +77,13 @@ function initCalendar() {
         eventClick: onEventClick,
         dateClick: onDateClick,
         datesSet: function() {
-            // When the date range changes (month/week change), refresh events
-            populateCalendar();
+            // Debounce the populateCalendar call to prevent multiple triggers
+            if (populateTimeout) {
+                clearTimeout(populateTimeout);
+            }
+            populateTimeout = setTimeout(() => {
+                populateCalendar();
+            }, 100);
         }
     });
     calendar.render();
@@ -176,52 +183,78 @@ function getYearsToDisplay() {
 // POPULATE CALENDAR
 // ===============================
 async function populateCalendar() {
-    // Remove all existing events
-    calendar.getEvents().forEach(e => e.remove());
+    // Prevent multiple simultaneous population calls
+    if (isPopulating) {
+        console.log("Already populating, skipping...");
+        return;
+    }
     
-    const sections = await loadMenuSections();
-    
-    // Get years to display based on current view
-    const yearsToShow = getYearsToDisplay();
-    console.log("Showing years:", yearsToShow); // For debugging
-    
-    sections.forEach(section => {
-        // Make sure MealTime matches the enum casing
-        const meal = section.MealTime.toLowerCase();
-        const baseHour = getMealBaseHour(meal);
+    try {
+        isPopulating = true;
         
-        if (section.MENU_ITEMS && section.MENU_ITEMS.length > 0) {
-            section.MENU_ITEMS.forEach((item, index) => {
-                yearsToShow.forEach(year => {
-                    // Create a date object for this year
-                    const start = new Date(
-                        year,
-                        section.Month - 1,
-                        section.Day,
-                        baseHour,
-                        index * 10
-                    );
-                    
-                    // Only add if the date is valid (handles Feb 29, etc.)
-                    if (start.getMonth() === section.Month - 1 && start.getDate() === section.Day) {
-                        const end = new Date(start.getTime() + 10 * 60 * 1000);
+        // Remove all existing events
+        calendar.getEvents().forEach(e => e.remove());
+        
+        const sections = await loadMenuSections();
+        
+        // Get years to display based on current view
+        const yearsToShow = getYearsToDisplay();
+        console.log("Showing years:", yearsToShow); // For debugging
+        
+        // Use a Set to track unique event IDs and prevent duplicates
+        const addedEventIds = new Set();
+        
+        sections.forEach(section => {
+            // Make sure MealTime matches the enum casing
+            const meal = section.MealTime.toLowerCase();
+            const baseHour = getMealBaseHour(meal);
+            
+            if (section.MENU_ITEMS && section.MENU_ITEMS.length > 0) {
+                section.MENU_ITEMS.forEach((item, index) => {
+                    yearsToShow.forEach(year => {
+                        // Create a unique event ID
+                        const eventId = `${section.SectionID}-${item.RecipeID}-${year}`;
                         
-                        calendar.addEvent({
-                            id: `${section.SectionID}-${item.RecipeID}-${year}`,
-                            title: item.RECIPES?.Name || "Unknown",
-                            start,
-                            end,
-                            extendedProps: {
-                                meal,
-                                RecipeID: item.RecipeID,
-                                SectionID: section.SectionID
-                            }
-                        });
-                    }
+                        // Skip if we've already added this event
+                        if (addedEventIds.has(eventId)) {
+                            return;
+                        }
+                        
+                        // Create a date object for this year
+                        const start = new Date(
+                            year,
+                            section.Month - 1,
+                            section.Day,
+                            baseHour,
+                            index * 10
+                        );
+                        
+                        // Only add if the date is valid (handles Feb 29, etc.)
+                        if (start.getMonth() === section.Month - 1 && start.getDate() === section.Day) {
+                            const end = new Date(start.getTime() + 10 * 60 * 1000);
+                            
+                            calendar.addEvent({
+                                id: eventId,
+                                title: item.RECIPES?.Name || "Unknown",
+                                start,
+                                end,
+                                extendedProps: {
+                                    meal,
+                                    RecipeID: item.RecipeID,
+                                    SectionID: section.SectionID
+                                }
+                            });
+                            
+                            // Add to Set to prevent duplicates
+                            addedEventIds.add(eventId);
+                        }
+                    });
                 });
-            });
-        }
-    });
+            }
+        });
+    } finally {
+        isPopulating = false;
+    }
 }
 
 // ===============================
@@ -235,7 +268,16 @@ function buildLeftPanel(dateStr, meal) {
         .getEvents()
         .filter(e => e.startStr.startsWith(dateStr) && e.extendedProps.meal === meal);
     
+    // Use a Map to deduplicate events by RecipeID for the left panel
+    const uniqueEvents = new Map();
     events.forEach(event => {
+        const recipeId = event.extendedProps.RecipeID;
+        if (!uniqueEvents.has(recipeId)) {
+            uniqueEvents.set(recipeId, event);
+        }
+    });
+    
+    uniqueEvents.forEach(event => {
         const label = document.createElement("label");
         label.className = "food-option";
         label.setAttribute("data-recipeid", event.extendedProps.RecipeID);
@@ -246,12 +288,22 @@ function buildLeftPanel(dateStr, meal) {
         const remove = document.createElement("button");
         remove.textContent = "×";
         remove.onclick = () => {
-            draftChanges.push({
-                type: "remove",
-                RecipeID: event.extendedProps.RecipeID,
-                SectionID: event.extendedProps.SectionID
+            // Remove all instances of this recipe from the calendar
+            const eventsToRemove = calendar.getEvents().filter(e => 
+                e.startStr.startsWith(dateStr) && 
+                e.extendedProps.meal === meal && 
+                e.extendedProps.RecipeID === event.extendedProps.RecipeID
+            );
+            
+            eventsToRemove.forEach(e => {
+                draftChanges.push({
+                    type: "remove",
+                    RecipeID: e.extendedProps.RecipeID,
+                    SectionID: e.extendedProps.SectionID
+                });
+                e.remove();
             });
-            event.remove();
+            
             buildLeftPanel(dateStr, meal);
         };
         
@@ -378,7 +430,12 @@ document.getElementById("addItem").addEventListener("click", async () => {
     const end = new Date(start.getTime() + 10 * 60 * 1000);
     
     const recipe = window.allRecipes.find(r => r.RecipeID == recipeID);
+    
+    // Create a unique ID for the new event
+    const eventId = `${sectionID}-${recipeID}-${date.getFullYear()}`;
+    
     calendar.addEvent({
+        id: eventId,
         title: recipe?.Name || "Unknown",
         start,
         end,
