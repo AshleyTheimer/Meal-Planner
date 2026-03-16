@@ -227,6 +227,17 @@ async function get_recipe_ingredients_nutrition(recipeID) {
 }
 
 
+	function getPeopleCount(defaultServings) {
+
+		const savedPeople = localStorage.getItem("peopleEating");
+
+		if (savedPeople) {
+			return parseInt(savedPeople);
+		}
+
+		return defaultServings;
+	}
+
 	// ===============================
 	// Load Recipe Details
 	// ===============================
@@ -282,7 +293,7 @@ async function get_recipe_ingredients_nutrition(recipeID) {
 				<p><strong>Category:</strong> ${recipe.Category}</p>
 				<p>
 				<strong>Servings:</strong> 
-				<input type="number" id="servingInput" value="${recipe.BaseServings}" min="1" style="width:60px;">
+				<input type="number" id="servingInput" value="${getPeopleCount(recipe.BaseServings)}" min="1" style="width:60px;">
 				<button onclick="scaleIngredients(${recipe.RecipeID}, ${recipe.BaseServings})">Scale</button>
 				</p>
 

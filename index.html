@@ -34,7 +34,27 @@
 
             <div id="tleft">
                 <h2>Number of People Eating the Regular Diet</h2>
-            </div>
+				
+				<input type="number" id="peopleCount" min="1" value="1">
+
+				<button onclick="savePeople()">Save</button>
+			</div>
+
+			<script>
+			function savePeople() {
+				const people = document.getElementById("peopleCount").value;
+				localStorage.setItem("peopleEating", people);
+				alert("Saved!");
+			}
+
+			// load saved value when page opens
+			window.onload = function() {
+				const saved = localStorage.getItem("peopleEating");
+				if (saved) {
+					document.getElementById("peopleCount").value = saved;
+				}
+			}
+			</script>
 
             <div id="tright">
                 <h2>To Do Today</h2>
