@@ -5,11 +5,50 @@
 	<meta name="viewport" content="initial-scale=1.0, width=device-width"/>
 	<title>Home Page</title>
 	<link rel="stylesheet" href="nav_bar_style.css">
+	
+	<style>
+		/* ----- 2×2 grid ----- */
+        .main-grid {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+        }
+
+        .main-grid > div {
+            width: 48%;
+            background: white;
+            border: 2px solid #555;
+            box-sizing: border-box;
+            margin-bottom: 2%;
+            padding: 2%;
+			border-radius: 5px;
+        }
+	</style>
 </head>
 
 <body>
 	<div id="navbar"></div>
 	<script src="nav_bar.js"></script>
+	
+	<div class="main-grid">
+
+            <div id="tleft">
+                <h2>Number of People Eating the Regular Diet</h2>
+            </div>
+
+            <div id="tright">
+                <h2>To Do Today</h2>
+            </div>
+
+            <div id="bleft">
+                <h2>Special Diets Needed</h2>
+            </div>
+
+            <div id="bright">
+                <h2>Grocery List</h2>
+            </div>
+
+        </div>
 </body>
 
 </html>
