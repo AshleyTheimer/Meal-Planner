@@ -1,115 +1,270 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-	<meta charset="UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>Inventory</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meal Planner Swap / Add / Delete</title>
+<link rel="stylesheet" href="jail.css">
+<link rel="stylesheet" href="nav_bar_style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+table { border-collapse: collapse; width:100%; }
+td, th { border:1px solid #ccc; padding:6px; vertical-align:top; }
+.meal-line { cursor:pointer; display:inline; margin-right:5px; }
+.meal-line:hover { background:#eee; }
 
-
-	<!-- Your CSS -->
-	<link rel="stylesheet" href="jail.css">
-	<link rel="stylesheet" href="nav_bar_style.css">
-    
-    <!-- This is a CDN link to the Supabase JavaScript library -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script>
-        // Connection to our Specific DB
-        if (!window.supabaseClient) {
-            window.supabaseClient = window.supabase.createClient(
-                'https://gbbeuosxmibuhffqfpfv.supabase.co',
-                'sb_publishable_8Zi3Wlxr_HmIVB5t_DolMQ_aqrNP1B1'
-            );
-        }
-    </script>
+.changeMenuWindow { display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+    background:white; border:1px solid #ccc; padding:20px; z-index:1000; width:700px; max-height:80vh; overflow-y:auto; }
+.changeMenuWindow-content { display:flex; gap:20px; }
+.close { cursor:pointer; float:right; font-weight:bold; }
+.meal-items, .search-panel { flex:1; }
+.food-option { display:flex; justify-content:space-between; margin-bottom:5px; }
+.food-option span { flex:1; }
+.food-option button { margin-left:5px; }
+</style>
 </head>
-
 <body>
-	<div id="navbar"></div>
-	<script src="nav_bar.js"></script>
-    <table id="mealTable">
-        <thead>
-            <tr>
-                <th>Diet</th>
-                <th>Monday</th>
-                <th>Tuesday</th>
-                <th>Wednesday</th>
-                <th>Thursday</th>
-                <th>Friday</th>
-                <th>Saturday</th>
-                <th>Sunday</th>
-            </tr>
-        </thead>
-        <tbody></tbody>
-    </table>
-    
-    
-    
-    <script type="module">
-        const { data, error } = await window.supabaseClient
-          .from("SAVED_MEAL_PLANS")
-          .select(`
-              Category,
-              DayID,
-              DIET_TYPES (DietID, Name, CurrentServings),
-              SAVED_SECTIONS (
-                  RECIPES (RecipeID, Name)
-              )
-          `)
-          .neq("Category", "Breakfast");
 
-        if (error) {
-            console.error(error);
-        }
+<div id="navbar"></div>
+<script src="nav_bar.js"></script>
 
-        const tableData = {};
+<table id="mealTable">
+<thead>
+<tr>
+<th>Diet</th>
+<th>Monday</th>
+<th>Tuesday</th>
+<th>Wednesday</th>
+<th>Thursday</th>
+<th>Friday</th>
+<th>Saturday</th>
+<th>Sunday</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
 
-        data.forEach(row => {
-            // DIET_TYPES is a single object, so wrap it in an array
-            const dietTypes = row.DIET_TYPES && row.DIET_TYPES.CurrentServings > 0
-                ? [row.DIET_TYPES]
-                : [];
+<!-- Modal -->
+<div id="foodchangeMenuWindow" class="changeMenuWindow">
+<div class="changeMenuWindow-content">
+    <span class="close">&times;</span>
+    <div class="meal-items">
+        <h3>Current Items (<span id="editorTitle"></span>)</h3>
+        <div id="mealItemList"></div>
+    </div>
+    <div class="search-panel">
+        <h3>Find Replacement / Add New</h3>
+        <input type="text" id="searchInput" placeholder="Search food...">
+        <select id="foodSelect"><option value="">Select a recipe...</option></select>
+        <div style="margin-top:10px;">
+            <button id="swapItem">Swap Selected</button>
+            <button id="addItem">Add Item</button>
+        </div>
+    </div>
+</div>
+</div>
 
-            dietTypes.forEach(diet => {
-                const dietName = diet.Name;
-                const day = row.DayID;
-                let category = row.Category;
+<script type="module">
+// -----------------------------
+// Supabase init
+// -----------------------------
+if(!window.supabaseClient){
+    window.supabaseClient = supabase.createClient(
+        'https://gbbeuosxmibuhffqfpfv.supabase.co',
+        'sb_publishable_8Zi3Wlxr_HmIVB5t_DolMQ_aqrNP1B1'
+    );
+}
 
-                if (category === "Lunch") category = "(L)";
-                if (category === "Dinner") category = "(D)";
+// -----------------------------
+// Globals
+// -----------------------------
+let currentSectionId = null;
+let clickedRecipeId = null; // recipe the user clicked to swap
+let allRecipes = [];
+let clickedCellInfo = null;
 
-                // Make sure SAVED_SECTIONS is an array and RECIPES is array
-                const recipes = Array.isArray(row.SAVED_SECTIONS)
-                    ? row.SAVED_SECTIONS.flatMap(
-                        s => Array.isArray(s.RECIPES) ? s.RECIPES.map(r => r.Name) : []
-                    )
-                    : [];
+// -----------------------------
+// Load recipes
+// -----------------------------
+async function loadRecipes(){
+    const { data, error } = await supabaseClient.from("RECIPES").select("RecipeID,Name").order("Name");
+    if(error) return console.error(error);
+    allRecipes = data;
+    const select = document.getElementById("foodSelect");
+    select.innerHTML = '<option value="">Select a recipe...</option>';
+    data.forEach(r=>{
+        const opt = document.createElement("option");
+        opt.value = r.RecipeID;
+        opt.textContent = r.Name;
+        select.appendChild(opt);
+    });
+}
 
-                if (!tableData[dietName]) tableData[dietName] = {};
-                if (!tableData[dietName][day]) tableData[dietName][day] = [];
+// -----------------------------
+// Load meal table
+// -----------------------------
+async function loadMealTable(){
+    const { data, error } = await supabaseClient.from("SAVED_MEAL_PLANS")
+        .select(`
+            DietSectionID,
+            Category,
+            DayID,
+            DIET_TYPES(Name, CurrentServings),
+            SAVED_SECTIONS(
+                RECIPES(Name, RecipeID)
+            )
+        `);
 
-                recipes.forEach(recipe => {
-                    tableData[dietName][day].push(`${category}: ${recipe}`);
+    if(error) return console.error(error);
+
+    const tableData = {};
+    data.forEach(row=>{
+        if(!row.DIET_TYPES || row.DIET_TYPES.CurrentServings <= 0) return;
+
+        const diet = row.DIET_TYPES.Name;
+        const day = row.DayID;
+        let category = row.Category;
+        if(category==="Lunch") category="L";
+        if(category==="Dinner") category="D";
+        if(category==="Breakfast") category="B";
+
+        const recipes = Array.isArray(row.SAVED_SECTIONS)
+            ? row.SAVED_SECTIONS.map(s=>s.RECIPES?.Name).filter(Boolean)
+            : [];
+
+        if(!tableData[diet]) tableData[diet]={};
+        if(!tableData[diet][day]) tableData[diet][day]={};
+        if(!tableData[diet][day][category]) tableData[diet][day][category]={
+            recipes: [],
+            sectionId: row.DietSectionID,
+            recipeIds: row.SAVED_SECTIONS?.map(s=>s.RECIPES?.RecipeID) || []
+        };
+
+        tableData[diet][day][category].recipes.push(...recipes.map((name,i)=>({name,id:row.SAVED_SECTIONS[i].RECIPES.RecipeID})));
+    });
+
+    const tbody = document.querySelector("#mealTable tbody");
+    tbody.innerHTML="";
+
+    Object.entries(tableData).forEach(([diet, days])=>{
+        const tr = document.createElement("tr");
+        const dietCell = document.createElement("td");
+        dietCell.textContent=diet;
+        tr.appendChild(dietCell);
+
+        for(let i=0;i<7;i++){
+            const td = document.createElement("td");
+
+            if(days[i]){
+                ["B","L","D"].forEach(cat=>{
+                    if(days[i][cat]){
+                        const section = days[i][cat];
+                        const line = document.createElement("div");
+                        line.className="meal-line";
+                        line.dataset.sectionId=section.sectionId;
+                        line.dataset.recipeIds=section.recipeIds.join(",");
+                        line.textContent=`(${cat}): ${section.recipes.map(r=>r.name).join(", ")}`;
+                        td.appendChild(line);
+                    }
                 });
-            });
-        });
-
-        // Populate HTML table
-        const tbody = document.querySelector("#mealTable tbody");
-
-        Object.entries(tableData).forEach(([diet, days]) => {
-            const row = document.createElement("tr");
-            row.innerHTML = `<td>${diet}</td>`;
-
-            for (let i = 0; i < 7; i++) {
-                const cell = document.createElement("td");
-                if (days[i]) {
-                    cell.innerHTML = days[i].join("<br>");
-                }
-                row.appendChild(cell);
             }
+            tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+    });
+}
 
-            tbody.appendChild(row);
-        });
-    </script>
+// -----------------------------
+// Modal controls
+// -----------------------------
+const modal = document.getElementById("foodchangeMenuWindow");
+modal.querySelector(".close").onclick = ()=>{ modal.style.display="none"; };
+
+// -----------------------------
+// Click a meal line
+// -----------------------------
+document.querySelector("#mealTable tbody").addEventListener("click", async e=>{
+    const line = e.target.closest(".meal-line");
+    if(!line) return;
+
+    clickedCellInfo = line;
+    currentSectionId = line.dataset.sectionId;
+    clickedRecipeId = line.dataset.recipeIds.split(",")[0]; // swap only first recipe by default
+
+    modal.style.display="block";
+    document.getElementById("editorTitle").textContent="Section "+currentSectionId;
+
+    const list = document.getElementById("mealItemList");
+    list.innerHTML="";
+
+    const names = line.textContent.split(":")[1].split(",").map(n=>n.trim());
+    const ids = line.dataset.recipeIds.split(",");
+
+    names.forEach((name,i)=>{
+        const div = document.createElement("div");
+        div.className="food-option";
+        const span = document.createElement("span");
+        span.textContent=name;
+        const btn = document.createElement("button");
+        btn.textContent="×";
+        btn.onclick=async ()=>{
+            try{
+                await supabaseClient.from("SAVED_SECTIONS")
+                    .delete().eq("DietSectionID", currentSectionId).eq("RecipeID", ids[i]);
+                await loadMealTable();
+                div.remove();
+            } catch(err){ console.error(err); alert("Error deleting recipe"); }
+        };
+        div.appendChild(span); div.appendChild(btn);
+        list.appendChild(div);
+    });
+});
+
+// -----------------------------
+// Swap recipe
+// -----------------------------
+document.getElementById("swapItem").addEventListener("click", async ()=>{
+    const newRecipeId = document.getElementById("foodSelect").value;
+    if(!newRecipeId || !clickedRecipeId || !currentSectionId) return alert("Select a replacement!");
+
+    try{
+        await supabaseClient.from("SAVED_SECTIONS")
+            .delete().eq("DietSectionID", currentSectionId).eq("RecipeID", clickedRecipeId);
+
+        await supabaseClient.from("SAVED_SECTIONS")
+            .insert([{DietSectionID: currentSectionId, RecipeID: newRecipeId}]);
+
+        modal.style.display="none";
+        await loadMealTable();
+        alert("Recipe swapped!");
+    } catch(err){ console.error(err); alert("Error swapping"); }
+});
+
+// -----------------------------
+// Add recipe
+// -----------------------------
+document.getElementById("addItem").addEventListener("click", async ()=>{
+    const newRecipeId = document.getElementById("foodSelect").value;
+    if(!newRecipeId || !currentSectionId) return alert("Select a recipe!");
+
+    try{
+        await supabaseClient.from("SAVED_SECTIONS")
+            .insert([{DietSectionID: currentSectionId, RecipeID: newRecipeId}]);
+
+        modal.style.display="none";
+        await loadMealTable();
+        alert("Recipe added!");
+    } catch(err){ console.error(err); alert("Error adding"); }
+});
+
+// -----------------------------
+// Init
+// -----------------------------
+(async ()=>{
+    await loadRecipes();
+    await loadMealTable();
+})();
+</script>
+
 </body>
 </html>
