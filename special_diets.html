@@ -27,6 +27,19 @@ td, th { border:1px solid #ccc; padding:6px; vertical-align:top; }
 
 <div id="navbar"></div>
 <script src="nav_bar.js"></script>
+    
+<div style="margin: 10px 0;">
+    <button id="backToCalendar" style="
+        color: white;
+        font: sans-serif;
+        padding: 6px 12px;
+        font-size: 14px;
+        cursor: pointer;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        background-color: #2C3E50;
+    ">Back to Calendar</button>
+</div>
 
 <table id="mealTable">
 <thead>
@@ -65,6 +78,11 @@ td, th { border:1px solid #ccc; padding:6px; vertical-align:top; }
 </div>
 
 <script type="module">
+    
+document.getElementById("backToCalendar").addEventListener("click", () => {
+    window.location.href = "calendar.html";
+});
+    
 // -----------------------------
 // Supabase init
 // -----------------------------
@@ -86,18 +104,23 @@ let clickedCellInfo = null;
 // -----------------------------
 // Load recipes
 // -----------------------------
-async function loadRecipes(){
-    const { data, error } = await supabaseClient.from("RECIPES").select("RecipeID,Name").order("Name");
+async function loadRecipes(category, dietType){
+    const { data, error } = await supabaseClient
+        .rpc('get_recipes_by_category_and_diet', {
+            p_meal_category: category, // match the function parameter names
+            p_diet_name: dietType
+        });
     if(error) return console.error(error);
     allRecipes = data;
     const select = document.getElementById("foodSelect");
     select.innerHTML = '<option value="">Select a recipe...</option>';
     data.forEach(r=>{
         const opt = document.createElement("option");
-        opt.value = r.RecipeID;
-        opt.textContent = r.Name;
+        opt.value = r.recipeid;
+        opt.textContent = r.name;
         select.appendChild(opt);
     });
+    console.log(data)
 }
 
 // -----------------------------
@@ -190,7 +213,21 @@ document.querySelector("#mealTable tbody").addEventListener("click", async e=>{
     clickedCellInfo = line;
     currentSectionId = line.dataset.sectionId;
     clickedRecipeId = line.dataset.recipeIds.split(",")[0]; // swap only first recipe by default
-
+    
+    const { data, error } = await supabaseClient
+        .rpc('get_section_info', { p_section_id: parseInt(currentSectionId, 10) });
+    if (error) {
+        console.error("Error fetching section info:", error);
+    } else if (data.length === 0) {
+        alert("Section info not found");
+        return;
+    }
+    
+    const mealCategory = data[0].meal_category;
+    const dietType = data[0].diet_type;
+    
+    await loadRecipes(mealCategory, dietType);
+    
     modal.style.display="block";
     document.getElementById("editorTitle").textContent="Section "+currentSectionId;
 
@@ -261,7 +298,6 @@ document.getElementById("addItem").addEventListener("click", async ()=>{
 // Init
 // -----------------------------
 (async ()=>{
-    await loadRecipes();
     await loadMealTable();
 })();
 </script>
