@@ -16,6 +16,7 @@
 	<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 	<script src="unit_conversion.js"></script>
 	<script src="deci_to_frac.js"></script>
+	<script src="isConvertable.js"></script>
 
 	<script>
 		if (!window.supabaseClient) {
@@ -227,13 +228,22 @@ async function get_recipe_ingredients_nutrition(recipeID) {
 }
 
 
-	function getPeopleCount(defaultServings) {
+	async function getPeopleCount(defaultServings) {
 
-		const savedPeople = localStorage.getItem("peopleEating");
+		// Try DB first
+		const { data, error } = await window.supabaseClient
+			.from("DIET_TYPES")
+			.select("CurrentServings")
+			.eq("Name", "Regular")
+			.single();
 
-		if (savedPeople) {
-			return parseInt(savedPeople);
+		if (!error && data?.CurrentServings) {
+			return data.CurrentServings;
 		}
+
+		// fallback to localStorage
+		const saved = localStorage.getItem("peopleEating");
+		if (saved) return parseInt(saved);
 
 		return defaultServings;
 	}
@@ -279,50 +289,98 @@ async function get_recipe_ingredients_nutrition(recipeID) {
 	// ===============================
 	// Display Recipe
 	// ===============================
-	function displayRecipe(recipe, nutrition, ingredients) {
+	async function displayRecipe(recipe, nutrition, ingredients) {
 
-		const container = document.getElementById("nutritionModal");
+    const container = document.getElementById("nutritionModal");
 
-		const ingredientList = ingredients.map(item => `
-			<li>${decimalToFraction(item.BaseQtyNeed)} ${item.Unit} ${item.INGREDIENTS.Name}</li>
-		`).join("");
+    // Get servings from DB
+    const peopleCount = await getPeopleCount(recipe.BaseServings);
 
-		container.innerHTML = `
-			<div id="printArea" style="border:1px solid black; padding:20px; max-width:600px;">
-				<h2>${recipe.Name}</h2>
-				<p><strong>Category:</strong> ${recipe.Category}</p>
-				<p>
-				<strong>Servings:</strong> 
-				<input type="number" id="servingInput" value="${getPeopleCount(recipe.BaseServings)}" min="1" style="width:60px;">
-				<button onclick="scaleIngredients(${recipe.RecipeID}, ${recipe.BaseServings})">Scale</button>
-				</p>
+    // Build ingredient list (BASE values first)
+    const ingredientList = ingredients.map(item => {
 
-				<hr>
+    const result = isConvertable(item.BaseQtyNeed, item.Unit);
 
-				<h3>Ingredients</h3>
-				<ul id="ingredientList">${ingredientList}</ul>
+    let qtyString = "";
 
-				<hr>
+    if (result.type === "simple") {
+        qtyString = `${decimalToFraction(result.qty)} ${result.unit}`;
+    }
 
-				<h3>Nutrition Per Serving</h3>
-				<p><strong>Calories:</strong> ${nutrition ? nutrition.caloriesPerServing.toFixed(2) : "N/A"}</p>
-				<p><strong>Protein:</strong> ${nutrition ? nutrition.proteinPerServing.toFixed(2) : "N/A"} g</p>
+    else if (result.type === "volume") {
 
-				<hr>
+        if (result.cups) qtyString += `${result.cups} c `;
+        if (result.tbsp) qtyString += `${result.tbsp} Tbsp `;
+        if (result.tsp && result.tsp !== 0) {
+            qtyString += `${decimalToFraction(result.tsp)} tsp`;
+        }
 
-				<h3>Instructions</h3>
-				<p>${recipe.Instructions}</p>
-				
-				<hr>
+        qtyString = qtyString.trim();
+    }
 
-				<h3>Portioning</h3>
-				<p>${recipe.PortionPerPerson}</p>
+    else if (result.type === "weight") {
 
-				<br>
-				<button onclick="printRecipe()">Print Recipe (PDF)</button>
-			</div>
-		`;
-	}
+        if (result.pounds) qtyString += `${result.pounds} lb `;
+        if (result.ounces) qtyString += `${result.ounces} oz `;
+        if (result.grams && result.grams > 0) {
+            qtyString += `${Math.round(result.grams)} g`;
+        }
+
+        qtyString = qtyString.trim();
+    }
+
+    // SAFETY FALLBACK
+    if (!qtyString) {
+        qtyString = `${decimalToFraction(item.BaseQtyNeed)} ${item.Unit}`;
+    }
+
+    return `<li>${qtyString} ${item.INGREDIENTS.Name}</li>`;
+
+}).join("");
+
+    // Render HTML WITH correct serving value
+    container.innerHTML = `
+        <div id="printArea" style="border:1px solid black; padding:20px; max-width:600px;">
+            <h2>${recipe.Name}</h2>
+            <p><strong>Category:</strong> ${recipe.Category}</p>
+
+            <p>
+            <strong>Servings:</strong> 
+            <input type="number" id="servingInput" value="${peopleCount}" min="1" style="width:60px;">
+            <button onclick="scaleIngredients(${recipe.RecipeID}, ${recipe.BaseServings})">Scale</button>
+            </p>
+
+            <hr>
+
+            <h3>Ingredients</h3>
+            <ul id="ingredientList">${ingredientList}</ul>
+
+            <hr>
+
+            <h3>Nutrition Per Serving</h3>
+            <p><strong>Calories:</strong> ${nutrition ? nutrition.caloriesPerServing.toFixed(2) : "N/A"}</p>
+            <p><strong>Protein:</strong> ${nutrition ? nutrition.proteinPerServing.toFixed(2) : "N/A"} g</p>
+
+            <hr>
+
+            <h3>Instructions</h3>
+            <p>${recipe.Instructions}</p>
+            
+            <hr>
+
+            <h3>Portioning</h3>
+            <p>${recipe.PortionPerPerson}</p>
+
+            <br>
+            <button onclick="printRecipe()">Print Recipe (PDF)</button>
+        </div>
+    `;
+
+    // AUTO-SCALE AFTER RENDER
+    setTimeout(() => {
+        scaleIngredients(recipe.RecipeID, recipe.BaseServings);
+    }, 0);
+}
 
 
 	function printRecipe() {
@@ -351,31 +409,61 @@ async function get_recipe_ingredients_nutrition(recipeID) {
 	
 	async function scaleIngredients(recipeID, baseServings) {
 
-		const newServings = document.getElementById("servingInput").value;
+    const newServings = document.getElementById("servingInput").value;
+    const scaleFactor = parseFloat(newServings) / parseFloat(baseServings);
 
-		const scaleFactor = parseFloat(newServings);
-
-		const { data, error } = await window.supabaseClient
+    const { data, error } = await window.supabaseClient
         .rpc("scale_recipe_ingredients", {
             givenrecipeid: recipeID,
             scalefactor: scaleFactor
-		});
+        });
 
-		if (error) {
-			console.error(error);
-			return;
-		}
+    if (error) {
+        console.error(error);
+        return;
+    }
 
-		const list = document.getElementById("ingredientList");
+    const list = document.getElementById("ingredientList");
 
-		const items = data.map(ing => `
-			<li>
-			${decimalToFraction(ing.scaledqty)} ${ing.unit} ${ing.ingredientname}
-			</li>
-		`).join("");
+    const items = data.map(ing => {
 
-		list.innerHTML = items;
-	}
+        const result = isConvertable(ing.scaledqty, ing.unit);
+
+        let qtyString = "";
+
+        if (result.type === "simple") {
+            qtyString = `${decimalToFraction(result.qty)} ${result.unit}`;
+        }
+
+        else if (result.type === "volume") {
+            if (result.cups) qtyString += `${result.cups} c `;
+            if (result.tbsp) qtyString += `${result.tbsp} Tbsp `;
+            if (result.tsp && result.tsp !== 0) {
+                qtyString += `${decimalToFraction(result.tsp)} tsp`;
+            }
+            qtyString = qtyString.trim();
+        }
+
+        else if (result.type === "weight") {
+            if (result.pounds) qtyString += `${result.pounds} lb `;
+            if (result.ounces) qtyString += `${result.ounces} oz `;
+            if (result.grams && result.grams > 0) {
+                qtyString += `${Math.round(result.grams)} g`;
+            }
+            qtyString = qtyString.trim();
+        }
+
+        // fallback
+        if (!qtyString) {
+            qtyString = `${decimalToFraction(ing.scaledqty)} ${ing.unit}`;
+        }
+
+        return `<li>${qtyString} ${ing.ingredientname}</li>`;
+
+    }).join("");
+
+    list.innerHTML = items;
+}
 
 </script>
 

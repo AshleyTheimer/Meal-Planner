@@ -24,9 +24,36 @@
 			border-radius: 5px;
         }
 	</style>
+	
+	<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+	<script>
+		if (!window.supabaseClient) {
+			window.supabaseClient = window.supabase.createClient(
+				'https://gbbeuosxmibuhffqfpfv.supabase.co',
+				'sb_publishable_8Zi3Wlxr_HmIVB5t_DolMQ_aqrNP1B1'
+			);
+		}
+
+		let allRecipes = [];
+
+		async function loadRecipes() {
+			const { data, error } = await window.supabaseClient
+				.from("RECIPES")
+				.select("RecipeID, Name, Category")
+				.order("Name");
+
+			if (error) {
+				console.error(error);
+				return;
+			}
+			allRecipes = data;
+		}
+		loadRecipes();
+	</script>
 </head>
 
-<body>
+<body onload="loadPeople()">
 	<div id="navbar"></div>
 	<script src="nav_bar.js"></script>
 	
@@ -35,26 +62,72 @@
             <div id="tleft">
                 <h2>Number of People Eating the Regular Diet</h2>
 				
-				<input type="number" id="peopleCount" min="1" value="1">
+				<input type="number" id="peopleCount" min="1" value="1" onchange="savePeople()">
 
 				<button onclick="savePeople()">Save</button>
 			</div>
 
 			<script>
-			function savePeople() {
-				const people = document.getElementById("peopleCount").value;
-				localStorage.setItem("peopleEating", people);
-				alert("Saved!");
-			}
+			
+				// LOAD VALUE FROM DB OR LOCAL STORAGE
+				async function loadPeople() {
 
-			// load saved value when page opens
-			window.onload = function() {
-				const saved = localStorage.getItem("peopleEating");
-				if (saved) {
-					document.getElementById("peopleCount").value = saved;
+					// Try DB
+					const { data, error } = await window.supabaseClient
+						.from("DIET_TYPES")
+						.select("CurrentServings")
+						.eq("Name", "Regular")
+						.single();
+
+					if (!error && data?.CurrentServings) {
+						document.getElementById("peopleCount").value = data.CurrentServings;
+					return;
+					}
+
+					// Fallback to localStorage
+					const saved = localStorage.getItem("peopleEating");
+					if (saved) {
+						document.getElementById("peopleCount").value = parseInt(saved);
+						return;
+					}
+
+					// Otherwise leave default (1)
 				}
-			}
-			</script>
+
+
+				// SAVE VALUE TO DB
+				async function savePeople() {
+				const people = parseInt(document.getElementById("peopleCount").value);
+
+    console.log("Saving people:", people);
+
+    const { data, error } = await window.supabaseClient
+        .from("DIET_TYPES")
+        .update({ CurrentServings: people })
+        .eq("Name", "Regular")
+        .select(); // 👈 IMPORTANT (forces response)
+
+    console.log("Update result:", data, error);
+
+    if (error) {
+        console.error("DB ERROR:", error);
+
+        localStorage.setItem("peopleEating", people);
+        alert("Saved locally (DB failed)");
+        return;
+    }
+
+    if (!data || data.length === 0) {
+        console.warn("No rows updated — row may not exist");
+        alert("Row not found in DB");
+        return;
+    }
+
+    localStorage.setItem("peopleEating", people);
+    alert("Saved!");
+}
+
+	</script>
 
             <div id="tright">
                 <h2>To Do Today</h2>
