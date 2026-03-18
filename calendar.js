@@ -25,18 +25,101 @@ function formatMealEnum(meal) {
 // ===============================
 
 document.addEventListener("DOMContentLoaded", async () => {
+  console.log("DOM Content Loaded");
+  
   initSupabase();
   initCalendar();
   initModalControls();
-  populateFoodDropdown();
+  
+  await loadRecipes();
+  await populateFoodDropdown();
+  await populateCalendar();
 
   const saveBtn = document.getElementById("saveMenu");
-  if (saveBtn) saveBtn.addEventListener("click", saveMenuChanges);
+  if (saveBtn) {
+    saveBtn.addEventListener("click", saveMenuChanges);
+  }
+
+  const addBtn = document.getElementById("addItem");
+  if (addBtn) {
+    addBtn.addEventListener("click", addPlaceholderItem);
+  }
 
   const categoryFilter = document.getElementById("categoryFilter");
-  categoryFilter.addEventListener("change", async () => {
-    populateFoodDropdown();
-  });
+  if (categoryFilter) {
+    categoryFilter.addEventListener("change", async () => {
+      await populateFoodDropdown();
+    });
+  }
+  
+  // Dropdown change event for swapping items
+  const foodSelect = document.getElementById("foodSelect");
+  if (foodSelect) {
+    foodSelect.addEventListener("change", function() {
+      const selectedRadio = document.querySelector('input[name="mealItem"]:checked');
+      
+      if (!selectedRadio) {
+        alert("Please select a food item on the left first.");
+        return;
+      }
+      
+      // Find the parent label to get the event ID
+      const parentLabel = selectedRadio.closest('.food-option');
+      const eventId = parentLabel ? parentLabel.getAttribute("data-eventid") : null;
+      
+      if (!eventId) {
+        alert("Could not find the selected event");
+        return;
+      }
+      
+      // Get the calendar event
+      const calendarEvent = calendar.getEventById(eventId);
+      if (!calendarEvent) {
+        alert("Could not find the calendar event");
+        return;
+      }
+      
+      const newValue = this.options[this.selectedIndex].text;
+      const recipeID = this.value;
+      const isPlaceholder = calendarEvent.extendedProps.isPlaceholder || false;
+      
+      // Update the calendar event
+      calendarEvent.setProp("title", newValue);
+      calendarEvent.setExtendedProp("RecipeID", parseInt(recipeID));
+      calendarEvent.setExtendedProp("isPlaceholder", false);
+      
+      // Update the background color (remove placeholder styling)
+      calendarEvent.setProp("backgroundColor", null);
+      calendarEvent.setProp("borderColor", null);
+      calendarEvent.setProp("textColor", null);
+      
+      // Update the radio button
+      selectedRadio.value = recipeID;
+      selectedRadio.removeAttribute("data-placeholder");
+      
+      // Update the visible text
+      const textSpan = selectedRadio.nextElementSibling;
+      if (textSpan && textSpan.classList.contains('item-title')) {
+        textSpan.textContent = newValue;
+        textSpan.style.color = "";
+        textSpan.style.fontStyle = "";
+      }
+      
+      // Remove placeholder class from parent label
+      parentLabel.classList.remove("placeholder");
+      
+      // Add to draft changes for saving
+      draftChanges.push({
+        type: isPlaceholder ? "add" : "update",
+        RecipeID: parseInt(recipeID),
+        SectionID: calendarEvent.extendedProps.SectionID,
+        Category: calendarEvent.extendedProps.meal,
+        oldTitle: calendarEvent.title
+      });
+      
+      console.log("Item swapped successfully:", newValue);
+    });
+  }
 });
 
 // ===============================
@@ -52,6 +135,22 @@ function initSupabase() {
 }
 
 // ===============================
+// LOAD RECIPES
+// ===============================
+
+window.allRecipes = [];
+
+async function loadRecipes() {
+  const { data, error } = await supabaseClient
+    .from("RECIPES")
+    .select('"RecipeID","Name","Category","BaseServings"')
+    .order("Name");
+  
+  if (error) return console.error(error);
+  window.allRecipes = data;
+}
+
+// ===============================
 // FOOD DROPDOWN
 // ===============================
 
@@ -61,24 +160,36 @@ async function populateFoodDropdown() {
     .select('"RecipeID","Name","Category","BaseServings"')
     .order("Name");
 
+  if (error) {
+    console.error("Error loading recipes:", error);
+    return;
+  }
   
   const category = document.getElementById("categoryFilter").value.toLowerCase();
   const select = document.getElementById("foodSelect");
   select.innerHTML = '<option value="">Select a recipe...</option>';
 
-  console.log("Selected category filter:", category);
-
+  let matchCount = 0;
+  
   data.forEach(r => {
-    const recipeCategory = r.Category.toLowerCase();
-    console.log(`Checking recipe: ${r.Name}, Category: ${recipeCategory}, BaseServings: ${r.BaseServings}`);
-
-    if (category === recipeCategory || category === "all") {
+    const recipeCategory = (r.Category || "").toLowerCase();
+    
+    if (category === "all" || category === recipeCategory) {
+      matchCount++;
       const opt = document.createElement("option");
       opt.value = r.RecipeID;
       opt.textContent = r.Name;
       select.appendChild(opt);
     }
   });
+  
+  if (matchCount === 0) {
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "No recipes found for this category";
+    opt.disabled = true;
+    select.appendChild(opt);
+  }
 }
 
 // ===============================
@@ -99,13 +210,13 @@ function initCalendar() {
     headerToolbar: {
       left: "prev,next today",
       center: "title",
-      right: "timeGridWeek,dayGridMonth specialDietsButton" // ← added here
+      right: "timeGridWeek,dayGridMonth specialDietsButton"
     },
     customButtons: {
-      specialDietsButton: {          // ← define the button
+      specialDietsButton: {
         text: "Special Diets",
         click: function() {
-          window.location.href = "special_diets.html"; // navigate to your page
+          window.location.href = "special_diets.html";
         }
       }
     },
@@ -132,6 +243,35 @@ function switchmealToUppercase(meal) {
 }
 
 // ===============================
+// MODAL CONTROLS
+// ===============================
+
+function openModal() { 
+  document.getElementById("foodchangeMenuWindow").style.display = "block"; 
+  populateFoodDropdown(); 
+}
+
+function closeModal() { 
+  document.getElementById("foodchangeMenuWindow").style.display = "none"; 
+  document.getElementById("mealItemList").innerHTML = "";
+  selectedEvent = null; 
+}
+
+function initModalControls() {
+  const modal = document.getElementById("foodchangeMenuWindow");
+  modal.querySelector(".close").onclick = closeModal;
+  
+  const cancelBtn = document.getElementById("cancelMenu");
+  if (cancelBtn) {
+    cancelBtn.onclick = closeModal;
+  }
+  
+  window.onclick = e => { 
+    if (e.target === modal) closeModal(); 
+  };
+}
+
+// ===============================
 // EVENT CLICK
 // ===============================
 
@@ -142,12 +282,19 @@ function onEventClick(info) {
   const meal = selectedEvent.extendedProps.meal;
   
   const categoryFilter = document.getElementById("categoryFilter");
-  if (categoryFilter) categoryFilter.value = switchmealToUppercase(meal);
-  console.log("set filter to:", switchmealToUppercase(meal));
+  if (categoryFilter) {
+    categoryFilter.value = switchmealToUppercase(meal);
+    categoryFilter.dispatchEvent(new Event('change'));
+  }
   
   document.getElementById("editorTitle").textContent = `${dayName} - ${meal}`;
-  buildLeftPanel(date.toISOString().split("T")[0], meal);
-  openModal();
+  
+  // Build left panel with radio buttons
+  buildLeftPanelWithRadios(date, meal, info.event.id);
+  
+  if (document.getElementById("foodchangeMenuWindow").style.display !== "block") {
+    openModal();
+  }
 }
 
 // ===============================
@@ -163,8 +310,10 @@ function onDateClick(info) {
     case 2: meal = "dinner"; break;
   }
   if (!meal) return;
+  
   const dayName = clickedDate.toLocaleDateString("en-US", { weekday: "long" });
   document.getElementById("editorTitle").textContent = `${dayName} - ${meal}`;
+  
   selectedEvent = {
     start: clickedDate,
     startStr: clickedDate.toISOString(),
@@ -172,59 +321,150 @@ function onDateClick(info) {
   };
   
   const categoryFilter = document.getElementById("categoryFilter");
-  if (categoryFilter) categoryFilter.value = switchmealToUppercase(meal);
-  console.log("set filter to:", switchmealToUppercase(meal));
+  if (categoryFilter) {
+    categoryFilter.value = switchmealToUppercase(meal);
+    categoryFilter.dispatchEvent(new Event('change'));
+  }
   
-  buildLeftPanel(clickedDate.toISOString().split("T")[0], meal);
+  // Build left panel with radio buttons (empty for new slot)
+  buildLeftPanelWithRadios(clickedDate, meal, null);
   openModal();
 }
 
 // ===============================
-// WEEK HELPER
+// BUILD LEFT PANEL WITH RADIOS
 // ===============================
 
-function getDateOfWeek(dayID) {
-  const now = new Date();
-  const monday = new Date(now);
-  const diff = now.getDay() === 0 ? -6 : 1 - now.getDay();
-  monday.setDate(now.getDate() + diff);
-  const target = new Date(monday);
-  target.setDate(monday.getDate() + dayID);
-  return target;
+function buildLeftPanelWithRadios(date, meal, selectedEventId) {
+  const list = document.getElementById("mealItemList");
+  list.innerHTML = "";
+  
+  const dateStr = date.toISOString().split("T")[0];
+  
+  const events = calendar.getEvents()
+    .filter(e => e.startStr.startsWith(dateStr) && e.extendedProps.meal === meal);
+
+  events.forEach(event => {
+    const isPlaceholder = event.extendedProps.isPlaceholder || false;
+    
+    const label = document.createElement("label");
+    label.className = "food-option";
+    label.setAttribute("data-eventid", event.id); // Store event ID on the label
+    
+    if (isPlaceholder) {
+      label.classList.add("placeholder");
+    }
+    
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = "mealItem";
+    input.value = event.extendedProps.RecipeID || "";
+    
+    // Pre-select if this is the clicked event
+    if (event.id === selectedEventId) {
+      input.checked = true;
+    }
+    
+    const span = document.createElement("span");
+    span.textContent = event.title;
+    span.className = "item-title";
+    if (isPlaceholder) {
+      span.style.color = "#999";
+      span.style.fontStyle = "italic";
+    }
+    
+    const removeBtn = document.createElement("button");
+    removeBtn.textContent = "×";
+    removeBtn.className = "remove-btn";
+    removeBtn.type = "button";
+    
+    removeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      
+      if (!isPlaceholder) {
+        draftChanges.push({
+          type: "remove",
+          RecipeID: event.extendedProps.RecipeID,
+          SectionID: event.extendedProps.SectionID,
+          Category: meal
+        });
+      }
+      
+      event.remove();
+      buildLeftPanelWithRadios(date, meal, selectedEventId);
+    });
+    
+    label.appendChild(input);
+    label.appendChild(span);
+    label.appendChild(removeBtn);
+    list.appendChild(label);
+  });
+  
+  // If no events, show empty message
+  if (events.length === 0) {
+    const emptyMsg = document.createElement("div");
+    emptyMsg.className = "empty-message";
+    emptyMsg.textContent = "Click 'Add Item' to create a placeholder";
+    list.appendChild(emptyMsg);
+  }
 }
 
 // ===============================
-// LOAD BREAKFAST
+// ADD PLACEHOLDER ITEM
 // ===============================
 
-async function loadBreakfastSections() {
-  const { data, error } = await supabaseClient
-    .from("SAVED_MEAL_PLANS")
-    .select(`
-      DietSectionID,
-      DayID,
-      SAVED_SECTIONS(
-        RecipeID,
-        RECIPES(Name)
-      )
-    `)
-    .eq("Category","Breakfast");
-
-  if (error) { console.error(error); return []; }
-
-  return data.map(plan => {
-    const date = getDateOfWeek(plan.DayID);
-    return {
-      SectionID: `breakfast-${plan.DietSectionID}`,
-      Day: date.getDate(),
-      Month: date.getMonth()+1,
-      MealTime: "Breakfast",
-      MENU_ITEMS: plan.SAVED_SECTIONS.map(item => ({
-        RecipeID: item.RecipeID,
-        RECIPES: { Name: item.RECIPES?.Name || "Unknown" }
-      }))
-    };
+async function addPlaceholderItem() {
+  console.log("Adding placeholder item");
+  
+  if (!selectedEvent) {
+    alert("Please select a meal slot first");
+    return;
+  }
+  
+  const date = new Date(selectedEvent.start);
+  const meal = selectedEvent.extendedProps.meal;
+  const dateStr = date.toISOString().split("T")[0];
+  
+  // Create a unique ID for the placeholder
+  const placeholderId = `placeholder-${dateStr}-${meal}-${Date.now()}`;
+  
+  // Calculate position for the new item
+  const existingCount = calendar.getEvents().filter(e => 
+    e.startStr.startsWith(dateStr) && 
+    e.extendedProps.meal === meal
+  ).length;
+  
+  const start = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+    getMealBaseHour(meal),
+    existingCount * 10
+  );
+  
+  const end = new Date(start.getTime() + 600000);
+  
+  // Add placeholder event to calendar
+  calendar.addEvent({
+    id: placeholderId,
+    title: "➕ New Item (click to edit)",
+    start: start,
+    end: end,
+    backgroundColor: "#f0f0f0",
+    borderColor: "#ccc",
+    textColor: "#666",
+    extendedProps: { 
+      meal: meal, 
+      isPlaceholder: true,
+      SectionID: selectedEvent.extendedProps.SectionID 
+    }
   });
+  
+  // Rebuild left panel with the new placeholder selected
+  buildLeftPanelWithRadios(date, meal, placeholderId);
+  
+  // Show a helpful message
+  alert("Placeholder added! Select it, then choose a recipe from the dropdown to replace it.");
 }
 
 // ===============================
@@ -232,6 +472,7 @@ async function loadBreakfastSections() {
 // ===============================
 
 async function loadMenuSections() {
+  // Load regular menu sections
   const { data, error } = await supabaseClient
     .from("MENU_SECTION")
     .select(`
@@ -244,9 +485,16 @@ async function loadMenuSections() {
         RECIPES(Name)
       )
     `);
-  if (error) { console.error(error); return []; }
+  if (error) { 
+    console.error("Error loading menu sections:", error); 
+    return []; 
+  }
 
+  // Load breakfast sections
   const breakfast = await loadBreakfastSections();
+  console.log("Loaded breakfast sections:", breakfast.length);
+  
+  // Combine both
   return [...breakfast, ...data];
 }
 
@@ -275,7 +523,12 @@ async function populateCalendar() {
           id: `${section.SectionID}-${item.RecipeID}`,
           title: item.RECIPES?.Name || "Unknown",
           start, end,
-          extendedProps: { meal, RecipeID: item.RecipeID, SectionID: section.SectionID }
+          extendedProps: { 
+            meal, 
+            RecipeID: item.RecipeID, 
+            SectionID: section.SectionID,
+            isPlaceholder: false
+          }
         });
       });
     });
@@ -285,115 +538,6 @@ async function populateCalendar() {
 }
 
 // ===============================
-// LEFT PANEL
-// ===============================
-
-function buildLeftPanel(dateStr, meal) {
-  const list = document.getElementById("mealItemList");
-  list.innerHTML = "";
-
-  const events = calendar.getEvents()
-    .filter(e => e.startStr.startsWith(dateStr) && e.extendedProps.meal === meal);
-
-  events.forEach(event => {
-    const label = document.createElement("label");
-    label.className = "food-option";
-    label.setAttribute("data-recipeid", event.extendedProps.RecipeID);
-
-    const span = document.createElement("span");
-    span.textContent = event.title;
-
-    const remove = document.createElement("button");
-    remove.textContent = "×";
-    remove.onclick = () => {
-      draftChanges.push({
-        type: "remove",
-        RecipeID: event.extendedProps.RecipeID,
-        SectionID: event.extendedProps.SectionID,
-        Category: meal
-      });
-      event.remove();
-      buildLeftPanel(dateStr, meal);
-    };
-
-    label.append(span, remove);
-    list.appendChild(label);
-  });
-}
-
-// ===============================
-// MODAL CONTROLS
-// ===============================
-
-function initModalControls() {
-  const modal = document.getElementById("foodchangeMenuWindow");
-  modal.querySelector(".close").onclick = closeModal;
-  window.onclick = e => { if (e.target === modal) closeModal(); };
-}
-
-function openModal() { 
-  document.getElementById("foodchangeMenuWindow").style.display = "block"; 
-  populateFoodDropdown(); 
-}
-
-function closeModal() { 
-  document.getElementById("foodchangeMenuWindow").style.display = "none"; 
-  selectedEvent = null; 
-}
-
-//// ===============================
-//// LOAD RECIPES
-//// ===============================
-//
-//window.allRecipes = [];
-//async function loadRecipes() {
-//  const { data, error } = await supabaseClient
-//    .from("RECIPES")
-//    .select('"RecipeID","Name","Category","BaseServings"')
-//    .order("Name");
-//  
-//  if (error) return console.error(error);
-//  console.log("Raw Supabase data:", data);
-//  
-//  window.allRecipes = data;
-//
-//  // 🔹 Debug: print categories
-//  console.log("All recipes loaded:");
-//  window.allRecipes.forEach(r => {
-//    console.log(`RecipeID: ${r.RecipeID}, Name: ${r.Name}, Category: ${r.Category}`);
-//  });
-//}
-//
-//// ===============================
-//// FOOD DROPDOWN
-//// ===============================
-//// Make sure the dropdown updates whenever the category changes
-//document.getElementById("categoryFilter").addEventListener("change", async () => {
-//    await loadRecipes();  // wait for fetch to finish
-//    populateFoodDropdown();
-//});
-//
-//function populateFoodDropdown() {
-//  const category = document.getElementById("categoryFilter").value.toLowerCase(); 
-//  const select = document.getElementById("foodSelect");
-//  select.innerHTML = '<option value="">Select a recipe...</option>';
-//
-//  console.log("Selected category filter:", category); // 🔹 Debug
-//
-//  window.allRecipes.forEach(r => {
-//    const recipeCategory = (r.Category || "").toLowerCase();
-//    console.log(`Checking recipe: ${r.Name}, Category: ${r.BaseServings}`); // 🔹 Debug
-//
-//    if (category === recipeCategory || category === "all") {
-//      const opt = document.createElement("option");
-//      opt.value = r.RecipeID;
-//      opt.textContent = r.Name;
-//      select.appendChild(opt);
-//    }
-//  });
-//}
-
-// ===============================
 // ENSURE SECTION EXISTS
 // ===============================
 
@@ -401,124 +545,211 @@ async function ensureSection(date, meal) {
   const month = date.getMonth() + 1;
   const day = date.getDate();
   const enumMeal = formatMealEnum(meal);
+  
+  console.log(`Ensuring section for ${month}/${day} - ${enumMeal}`);
 
+  // Handle breakfast differently (uses SAVED_MEAL_PLANS)
   if (meal === "breakfast") {
-    // map day of week to DayID
-    const dayName = date.getDay(); // 0 = Sunday
-    const dayID = dayName === 0 ? 6 : dayName - 1; // match your getDateOfWeek()
+    // map day of week to DayID (0 = Monday, 6 = Sunday)
+    const dayOfWeek = date.getDay(); // 0 = Sunday
+    const dayID = dayOfWeek === 0 ? 6 : dayOfWeek - 1; // Convert to Monday=0, Sunday=6
+    
+    console.log("DayID:", dayID);
 
     // check if SAVED_MEAL_PLANS exists
-    const { data: existingPlan } = await supabaseClient
+    const { data: existingPlan, error: planError } = await supabaseClient
       .from("SAVED_MEAL_PLANS")
       .select("DietSectionID")
       .eq("Category", enumMeal)
       .eq("DayID", dayID)
       .maybeSingle();
+      
+    if (planError) {
+      console.error("Error checking SAVED_MEAL_PLANS:", planError);
+    }
 
-    if (existingPlan) return existingPlan.DietSectionID;
+    if (existingPlan) {
+      console.log("Found existing plan:", existingPlan.DietSectionID);
+      return existingPlan.DietSectionID;
+    }
 
     // create new
-    const { data: newPlan } = await supabaseClient
+    console.log("Creating new SAVED_MEAL_PLANS");
+    const { data: newPlan, error: insertError } = await supabaseClient
       .from("SAVED_MEAL_PLANS")
-      .insert({ DietID: 1, Category: enumMeal, DayID: dayID }) // replace DietID with your default
+      .insert({ DietID: 1, Category: enumMeal, DayID: dayID })
       .select("DietSectionID")
       .single();
+      
+    if (insertError) {
+      console.error("Error creating SAVED_MEAL_PLANS:", insertError);
+      throw insertError;
+    }
 
+    console.log("New plan created:", newPlan.DietSectionID);
     return newPlan.DietSectionID;
+    
   } else {
-    // existing MENU_SECTION logic for lunch/dinner
-    const { data: existingSection } = await supabaseClient
+    // Regular MENU_SECTION logic for lunch/dinner
+    const { data: existingSection, error: sectionError } = await supabaseClient
       .from("MENU_SECTION")
       .select("SectionID")
       .eq("Month", month)
       .eq("Day", day)
       .eq("MealTime", enumMeal)
       .maybeSingle();
+      
+    if (sectionError) {
+      console.error("Error checking MENU_SECTION:", sectionError);
+    }
 
-    if (existingSection) return existingSection.SectionID;
+    if (existingSection) {
+      console.log("Found existing section:", existingSection.SectionID);
+      return existingSection.SectionID;
+    }
 
-    const { data: newSection } = await supabaseClient
+    console.log("Creating new MENU_SECTION");
+    const { data: newSection, error: insertError } = await supabaseClient
       .from("MENU_SECTION")
       .insert({ Month: month, Day: day, MealTime: enumMeal })
       .select("SectionID")
       .single();
+      
+    if (insertError) {
+      console.error("Error creating MENU_SECTION:", insertError);
+      throw insertError;
+    }
 
+    console.log("New section created:", newSection.SectionID);
     return newSection.SectionID;
   }
 }
 
 // ===============================
-// ADD ITEM
+// LOAD BREAKFAST
 // ===============================
 
-document.getElementById("addItem").addEventListener("click", async () => {
-  if (!selectedEvent) return;
-  const recipeID = document.getElementById("foodSelect").value;
-  if (!recipeID) return alert("Select a recipe");
+function getDateOfWeek(dayID) {
+  const now = new Date();
+  const monday = new Date(now);
+  const diff = now.getDay() === 0 ? -6 : 1 - now.getDay();
+  monday.setDate(now.getDate() + diff);
+  const target = new Date(monday);
+  target.setDate(monday.getDate() + dayID);
+  return target;
+}
 
-  const date = new Date(selectedEvent.start);
-  const meal = selectedEvent.extendedProps.meal;
-  let sectionID = selectedEvent.extendedProps.SectionID;
+async function loadBreakfastSections() {
+  const { data, error } = await supabaseClient
+    .from("SAVED_MEAL_PLANS")
+    .select(`
+      DietSectionID,
+      DayID,
+      SAVED_SECTIONS(
+        RecipeID,
+        RECIPES(Name)
+      )
+    `)
+    .eq("Category","Breakfast");
 
-  if (!sectionID) {
-    sectionID = await ensureSection(date, meal);
-    selectedEvent.extendedProps.SectionID = sectionID;
+  if (error) { 
+    console.error("Error loading breakfast:", error); 
+    return []; 
   }
 
-  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), getMealBaseHour(meal), Math.floor(Math.random() * 50));
-  const end = new Date(start.getTime() + 600000);
-
-  const recipe = window.allRecipes.find(r => r.RecipeID == recipeID);
-
-  calendar.addEvent({
-    id: `${sectionID}-${recipeID}-${date.getFullYear()}`,
-    title: recipe?.Name || "Unknown",
-    start, end,
-    extendedProps: { meal, RecipeID: recipeID, SectionID: sectionID }
+  return data.map(plan => {
+    const date = getDateOfWeek(plan.DayID);
+    return {
+      SectionID: `breakfast-${plan.DietSectionID}`,
+      Day: date.getDate(),
+      Month: date.getMonth() + 1,
+      MealTime: "Breakfast",
+      MENU_ITEMS: plan.SAVED_SECTIONS.map(item => ({
+        RecipeID: item.RecipeID,
+        RECIPES: { Name: item.RECIPES?.Name || "Unknown" }
+      }))
+    };
   });
-
-  draftChanges.push({ type: "add", RecipeID: recipeID, SectionID: sectionID, Category: meal });
-  buildLeftPanel(start.toISOString().split("T")[0], meal);
-});
+}
 
 // ===============================
 // SAVE CHANGES
 // ===============================
 
 async function saveMenuChanges() {
-  if (draftChanges.length === 0) return alert("No changes to save.");
+  // Filter out placeholders from draft changes
+  const realChanges = draftChanges.filter(change => 
+    change.type !== "placeholder" && change.RecipeID
+  );
+  
+  if (realChanges.length === 0) {
+    // Check if there are any placeholders in the calendar
+    const hasPlaceholders = calendar.getEvents().some(e => e.extendedProps.isPlaceholder);
+    
+    if (hasPlaceholders) {
+      alert("Please replace all placeholders with real recipes before saving.");
+      return;
+    }
+    
+    alert("No real changes to save.");
+    return;
+  }
+  
   const errors = [];
+  
+  // Deduplicate changes
+  const uniqueAdds = new Map();
+  
+  realChanges.forEach(change => {
+    if (change.type === "add" || change.type === "update") {
+      const key = `${change.SectionID}-${change.RecipeID}`;
+      uniqueAdds.set(key, change);
+    }
+  });
+  
+  const uniqueDraftChanges = Array.from(uniqueAdds.values());
 
-  for (const change of draftChanges) {
-    const isBreakfast = change.Category === "breakfast";
-
+  for (const change of uniqueDraftChanges) {
     try {
-      if (change.type === "remove") {
+      const isBreakfast = change.Category === "breakfast";
+      
+      if (change.type === "add" || change.type === "update") {
         const table = isBreakfast ? "SAVED_SECTIONS" : "MENU_ITEMS";
-        const { error } = await supabaseClient.from(table).delete()
-          .eq(isBreakfast ? "DietSectionID" : "SectionID", change.SectionID)
-          .eq("RecipeID", change.RecipeID);
-        if (error) errors.push(error);
+        const idField = isBreakfast ? "DietSectionID" : "SectionID";
+        
+        // Check if already exists
+        const { data: existing } = await supabaseClient
+          .from(table)
+          .select(`${idField}, RecipeID`)
+          .eq(idField, change.SectionID)
+          .eq("RecipeID", change.RecipeID)
+          .maybeSingle();
+          
+        if (!existing) {
+          const payload = isBreakfast ? 
+            { DietSectionID: change.SectionID, RecipeID: change.RecipeID } :
+            { SectionID: change.SectionID, RecipeID: change.RecipeID };
+            
+          const { error } = await supabaseClient
+            .from(table)
+            .insert(payload);
+            
+          if (error) errors.push(error);
+        }
       }
 
-      if (change.type === "add") {
-        const table = isBreakfast ? "SAVED_SECTIONS" : "MENU_ITEMS";
-        const payload = isBreakfast ? 
-          { DietSectionID: change.SectionID, RecipeID: change.RecipeID } :
-          { SectionID: change.SectionID, RecipeID: change.RecipeID };
-        const { error } = await supabaseClient.from(table).insert(payload);
-        if (error) errors.push(error);
-      }
-
-    } catch (err) { errors.push(err); }
+    } catch (err) { 
+      errors.push(err); 
+    }
   }
 
   if (errors.length === 0) {
     draftChanges = [];
     await populateCalendar();
-    alert("Menu saved!");
+    alert("Menu saved successfully!");
+    closeModal();
   } else {
-    console.error(errors);
-    alert("Some changes failed. Check console.");
+    console.error("Errors saving:", errors);
+    alert("Some changes failed. Check console for details.");
   }
 }
