@@ -217,5 +217,24 @@ table, th, td {
   .fc-timegrid-body {
     height: auto !important;
   }
+  
+  .food-option.selected {
+  background-color: #e3f2fd;
+  border-left: 3px solid #2196f3;
+}
+
+.food-option {
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.food-option:hover {
+  background-color: #f5f5f5;
+}
+
+.food-option button {
+  cursor: pointer;
+  margin-left: 8px;
+}
 
 }
