@@ -610,12 +610,13 @@
             const { error: ingredientError } = await window.supabaseClient
                 .from("RECIPE_INGREDIENTS")
                 .insert(
-                    ingredients.map(i => ({
+                    ingredients.map((i, index) => ({
                         RecipeID: recipeId,
                         IngredientID: i.IngredientID,
                         BaseQtyNeed: i.BaseQtyNeed,
                         Unit: i.Unit,
-                        PrepAdvance: i.PrepAdvance
+                        PrepAdvance: i.PrepAdvance,
+                        IngredientOrder: index + 1
                     }))
                 );
 

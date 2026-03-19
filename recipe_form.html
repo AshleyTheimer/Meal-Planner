@@ -538,15 +538,16 @@
             const recipeId = recipeData.RecipeID;
 
             // Insert recipe_ingredients into DB with corresponding recipeID
-            const { data: ingredientData, error: ingredientError } = await window.supabaseClient
+            const { error: ingredientError } = await window.supabaseClient
                 .from("RECIPE_INGREDIENTS")
                 .insert(
-                    ingredients.map(i => ({
+                    ingredients.map((i, index) => ({
                         RecipeID: recipeId,
                         IngredientID: i.IngredientID,
                         BaseQtyNeed: i.BaseQtyNeed,
                         Unit: i.Unit,
-                        PrepAdvance: i.PrepAdvance
+                        PrepAdvance: i.PrepAdvance,
+                        IngredientOrder: index + 1
                     }))
                 );
 
