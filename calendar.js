@@ -21,6 +21,43 @@ function formatMealEnum(meal) {
 }
 
 // ===============================
+// NOTIFY OTHER PAGES OF CHANGES
+// ===============================
+
+function notifyMealPlanChanged() {
+    console.log("Notifying other pages of meal plan changes...");
+    
+    // Method 1: Use localStorage to trigger storage event
+    localStorage.setItem('mealPlanUpdated', Date.now().toString());
+    
+    // Method 2: Use BroadcastChannel for modern browsers
+    try {
+        const broadcastChannel = new BroadcastChannel('meal_plan_updates');
+        broadcastChannel.postMessage({ 
+            type: 'MEAL_PLAN_CHANGED', 
+            timestamp: Date.now(),
+            source: 'calendar'
+        });
+        broadcastChannel.close();
+    } catch (error) {
+        console.log('BroadcastChannel not supported, using localStorage only');
+    }
+    
+    // Method 3: Try to notify parent window if embedded
+    if (window.parent && window.parent !== window) {
+        try {
+            window.parent.postMessage({ 
+                type: 'MEAL_PLAN_CHANGED', 
+                timestamp: Date.now(),
+                source: 'calendar'
+            }, '*');
+        } catch (error) {
+            console.log('Cannot post message to parent');
+        }
+    }
+}
+
+// ===============================
 // PAGE LOAD
 // ===============================
 
@@ -119,6 +156,19 @@ document.addEventListener("DOMContentLoaded", async () => {
       
       console.log("Item swapped successfully:", newValue);
     });
+  }
+  
+  // Listen for changes from other tabs (to refresh calendar if needed)
+  try {
+    const broadcastChannel = new BroadcastChannel('meal_plan_updates');
+    broadcastChannel.onmessage = (event) => {
+      if (event.data.type === 'MEAL_PLAN_CHANGED' && event.data.source !== 'calendar') {
+        console.log('Meal plan changed in another tab, refreshing calendar...');
+        populateCalendar();
+      }
+    };
+  } catch (error) {
+    console.log('BroadcastChannel not supported for receiving');
   }
 });
 
@@ -465,6 +515,10 @@ async function addPlaceholderItem() {
   
   // Show a helpful message
   alert("Placeholder added! Select it, then choose a recipe from the dropdown to replace it.");
+  
+  // Notify that changes have been made (even if not saved yet)
+  // This helps if the user doesn't save immediately
+  notifyMealPlanChanged();
 }
 
 // ===============================
@@ -748,6 +802,9 @@ async function saveMenuChanges() {
     await populateCalendar();
     alert("Menu saved successfully!");
     closeModal();
+    
+    // 🔔 NOTIFY OTHER PAGES ABOUT THE CHANGE
+    notifyMealPlanChanged();
   } else {
     console.error("Errors saving:", errors);
     alert("Some changes failed. Check console for details.");

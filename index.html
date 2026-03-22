@@ -23,9 +23,82 @@
             padding: 2%;
 			border-radius: 5px;
         }
+        
+        /* Grocery list styling */
+        .grocery-list {
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 14px;
+            background: #f9f9f9;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+        
+        .grocery-item {
+            padding: 5px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .grocery-item.need-purchase {
+            background-color: #fff3e0;
+        }
+        
+        .grocery-item.in-stock {
+            background-color: #e8f5e9;
+            opacity: 0.7;
+        }
+        
+        .grocery-category {
+            font-weight: bold;
+            margin-top: 10px;
+            margin-bottom: 5px;
+            padding: 5px;
+            background-color: #e0e0e0;
+            border-radius: 3px;
+        }
+        
+        .recipe-detail {
+            font-size: 12px;
+            color: #666;
+            margin-left: 20px;
+        }
+        
+        .grocery-summary {
+            background-color: #e3f2fd;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+        
+        .refresh-btn {
+            margin-top: 10px;
+            padding: 5px 10px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        
+        .refresh-btn:hover {
+            background-color: #45a049;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
 	</style>
 	
 	<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+	
+	<!-- Include FullCalendar and other dependencies if needed -->
+	<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.css" rel="stylesheet">
+	<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
 
 	<script>
 		if (!window.supabaseClient) {
@@ -50,99 +123,287 @@
 			allRecipes = data;
 		}
 		loadRecipes();
+		
+		// ===============================
+		// GROCERY LIST FUNCTIONALITY
+		// ===============================
+		
+		// Store current grocery list data
+		window.currentGroceryData = null;
+		
+		/**
+		 * Generate and display grocery list automatically
+		 */
+		window.generateAndDisplayGroceryList = async function(showLoading = true) {
+			const groceryDiv = document.getElementById('groceryListContent');
+			if (!groceryDiv) return;
+			
+			if (showLoading) {
+				groceryDiv.innerHTML = '<div class="loading">🔄 Loading grocery list...</div>';
+			}
+			
+			try {
+				const shoppingData = await window.getCurrentWeekIngredients();
+				window.currentGroceryData = shoppingData;
+				displayGroceryList(shoppingData);
+			} catch (error) {
+				console.error('Error generating grocery list:', error);
+				groceryDiv.innerHTML = '<div class="loading" style="color: red;">❌ Error loading grocery list. Please try again.</div>';
+			}
+		};
+		
+		/**
+		 * Display grocery list in the UI
+		 */
+		function displayGroceryList(shoppingData) {
+			const groceryDiv = document.getElementById('groceryListContent');
+			if (!groceryDiv) return;
+			
+			if (!shoppingData || !shoppingData.ingredients || Object.keys(shoppingData.ingredients).length === 0) {
+				groceryDiv.innerHTML = `
+					<div class="loading">
+						📅 No meals scheduled for the upcoming period.<br>
+						Please add meals to your calendar first.
+					</div>
+				`;
+				return;
+			}
+			
+			// Check if there are any items to purchase
+			let hasItemsToPurchase = false;
+			for (const category in shoppingData.ingredients) {
+				if (shoppingData.ingredients[category].some(item => item.needsPurchase)) {
+					hasItemsToPurchase = true;
+					break;
+				}
+			}
+			
+			if (!hasItemsToPurchase) {
+				groceryDiv.innerHTML = `
+					<div class="grocery-summary" style="background-color: #e8f5e9;">
+						✅ Great news! You have enough ingredients in stock for all scheduled meals.
+					</div>
+					<div class="loading">
+						🎉 No shopping needed for the upcoming period!
+					</div>
+				`;
+				return;
+			}
+			
+			// Build HTML
+			let html = `
+				<div class="grocery-summary">
+					📅 ${shoppingData.summary.dateRange.start.toLocaleDateString()} - ${shoppingData.summary.dateRange.end.toLocaleDateString()}<br>
+					🍽️ ${shoppingData.summary.totalMeals} meals planned<br>
+					🛒 ${shoppingData.summary.itemsToPurchase} items need to be purchased
+				</div>
+				<div class="grocery-list">
+			`;
+			
+			// Display ingredients by category
+			for (const [category, ingredients] of Object.entries(shoppingData.ingredients)) {
+				const purchaseItems = ingredients.filter(i => i.needsPurchase);
+				if (purchaseItems.length === 0) continue;
+				
+				html += `<div class="grocery-category">${category}</div>`;
+				
+				purchaseItems.forEach(ingredient => {
+					const statusClass = ingredient.needsPurchase ? 'need-purchase' : 'in-stock';
+					html += `
+						<div class="grocery-item ${statusClass}">
+							<strong>${ingredient.ingredientName}</strong>: 
+							${ingredient.neededQuantity.toFixed(2)} ${ingredient.unit}
+							${ingredient.currentStock > 0 ? ` (Have: ${ingredient.currentStock.toFixed(2)} ${ingredient.unit})` : ''}
+					`;
+					
+					// Show recipe details
+					if (ingredient.recipes && ingredient.recipes.length > 0) {
+						html += `<div class="recipe-detail">📖 Used in: `;
+						const uniqueRecipes = [...new Map(ingredient.recipes.map(r => [r.recipeId, r])).values()];
+						html += uniqueRecipes.map(r => r.recipeName).join(', ');
+						html += `</div>`;
+					}
+					
+					html += `</div>`;
+				});
+			}
+			
+			html += `</div>`;
+			groceryDiv.innerHTML = html;
+		}
+		
+		// ===============================
+		// MEAL PLAN CHANGE LISTENER
+		// ===============================
+		
+		// Listen for messages from the calendar page about changes
+		window.addEventListener('message', function(event) {
+			// Check if the message is about meal plan changes
+			if (event.data && event.data.type === 'MEAL_PLAN_CHANGED') {
+				console.log('Meal plan changed, refreshing grocery list...');
+				window.generateAndDisplayGroceryList(true);
+			}
+		});
+		
+		// Also check for localStorage changes (alternative method)
+		window.addEventListener('storage', function(event) {
+			if (event.key === 'mealPlanUpdated') {
+				console.log('Meal plan updated via localStorage, refreshing grocery list...');
+				window.generateAndDisplayGroceryList(true);
+				// Clear the flag
+				localStorage.removeItem('mealPlanUpdated');
+			}
+		});
+		
+		// Function to manually refresh grocery list
+		window.refreshGroceryList = function() {
+			window.generateAndDisplayGroceryList(true);
+		};
+		
+		// Set up periodic refresh (every 30 seconds) for when user is on page
+		let refreshInterval;
+		function startPeriodicRefresh() {
+			if (refreshInterval) clearInterval(refreshInterval);
+			refreshInterval = setInterval(() => {
+				// Only refresh if page is visible
+				if (!document.hidden) {
+					window.generateAndDisplayGroceryList(false);
+				}
+			}, 30000); // Refresh every 30 seconds
+		}
+		
+		// ===============================
+		// PEOPLE COUNT FUNCTIONS
+		// ===============================
+		
+		async function loadPeople() {
+			// Try DB
+			const { data, error } = await window.supabaseClient
+				.from("DIET_TYPES")
+				.select("CurrentServings")
+				.eq("Name", "Regular")
+				.single();
+
+			if (!error && data?.CurrentServings) {
+				document.getElementById("peopleCount").value = data.CurrentServings;
+				return;
+			}
+
+			// Fallback to localStorage
+			const saved = localStorage.getItem("peopleEating");
+			if (saved) {
+				document.getElementById("peopleCount").value = parseInt(saved);
+				return;
+			}
+		}
+
+		async function savePeople() {
+			const people = parseInt(document.getElementById("peopleCount").value);
+
+			console.log("Saving people:", people);
+
+			const { data, error } = await window.supabaseClient
+				.from("DIET_TYPES")
+				.update({ CurrentServings: people })
+				.eq("Name", "Regular")
+				.select();
+
+			console.log("Update result:", data, error);
+
+			if (error) {
+				console.error("DB ERROR:", error);
+				localStorage.setItem("peopleEating", people);
+				alert("Saved locally (DB failed)");
+				return;
+			}
+
+			if (!data || data.length === 0) {
+				console.warn("No rows updated — row may not exist");
+				alert("Row not found in DB");
+				return;
+			}
+
+			localStorage.setItem("peopleEating", people);
+			alert("Saved!");
+			
+			// Refresh grocery list since serving sizes changed
+			window.generateAndDisplayGroceryList(true);
+		}
+		
+		// ===============================
+		// INITIALIZATION
+		// ===============================
+		
+		// Load everything when page is ready
+		document.addEventListener('DOMContentLoaded', async function() {
+			// Load people count
+			await loadPeople();
+			
+			// Wait for database.js to load if it exists
+			if (typeof window.getCurrentWeekIngredients === 'undefined') {
+				console.log('Waiting for database.js to load...');
+				// If database.js is separate, wait for it
+				const checkInterval = setInterval(() => {
+					if (typeof window.getCurrentWeekIngredients !== 'undefined') {
+						clearInterval(checkInterval);
+						window.generateAndDisplayGroceryList(true);
+						startPeriodicRefresh();
+					}
+				}, 100);
+				// Timeout after 5 seconds
+				setTimeout(() => {
+					clearInterval(checkInterval);
+					if (typeof window.getCurrentWeekIngredients === 'undefined') {
+						console.error('database.js not loaded');
+						const groceryDiv = document.getElementById('groceryListContent');
+						if (groceryDiv) {
+							groceryDiv.innerHTML = '<div class="loading" style="color: red;">❌ Error: Shopping list module not loaded. Please ensure database.js is included.</div>';
+						}
+					}
+				}, 5000);
+			} else {
+				window.generateAndDisplayGroceryList(true);
+				startPeriodicRefresh();
+			}
+		});
 	</script>
 </head>
 
-<body onload="loadPeople()">
+<body>
 	<div id="navbar"></div>
 	<script src="nav_bar.js"></script>
 	
 	<div class="main-grid">
+		<div id="tleft">
+			<h2>Number of People Eating the Regular Diet</h2>
+			<input type="number" id="peopleCount" min="1" value="1" onchange="savePeople()">
+			<button onclick="savePeople()">Save</button>
+		</div>
 
-            <div id="tleft">
-                <h2>Number of People Eating the Regular Diet</h2>
-				
-				<input type="number" id="peopleCount" min="1" value="1" onchange="savePeople()">
+		<div id="tright">
+			<h2>To Do Today</h2>
+		</div>
 
-				<button onclick="savePeople()">Save</button>
+		<div id="bleft">
+			<h2>Special Diets Needed</h2>
+		</div>
+
+		<div id="bright">
+			<h2>Grocery List 
+				<button onclick="refreshGroceryList()" class="refresh-btn" style="font-size: 12px; padding: 2px 8px; margin-left: 10px;">
+					🔄 Refresh
+				</button>
+			</h2>
+			<div id="groceryListContent" style="min-height: 200px;">
+				<div class="loading">Loading grocery list...</div>
 			</div>
-
-			<script>
-			
-				// LOAD VALUE FROM DB OR LOCAL STORAGE
-				async function loadPeople() {
-
-					// Try DB
-					const { data, error } = await window.supabaseClient
-						.from("DIET_TYPES")
-						.select("CurrentServings")
-						.eq("Name", "Regular")
-						.single();
-
-					if (!error && data?.CurrentServings) {
-						document.getElementById("peopleCount").value = data.CurrentServings;
-					return;
-					}
-
-					// Fallback to localStorage
-					const saved = localStorage.getItem("peopleEating");
-					if (saved) {
-						document.getElementById("peopleCount").value = parseInt(saved);
-						return;
-					}
-
-					// Otherwise leave default (1)
-				}
-
-
-				// SAVE VALUE TO DB
-				async function savePeople() {
-				const people = parseInt(document.getElementById("peopleCount").value);
-
-    console.log("Saving people:", people);
-
-    const { data, error } = await window.supabaseClient
-        .from("DIET_TYPES")
-        .update({ CurrentServings: people })
-        .eq("Name", "Regular")
-        .select(); // 👈 IMPORTANT (forces response)
-
-    console.log("Update result:", data, error);
-
-    if (error) {
-        console.error("DB ERROR:", error);
-
-        localStorage.setItem("peopleEating", people);
-        alert("Saved locally (DB failed)");
-        return;
-    }
-
-    if (!data || data.length === 0) {
-        console.warn("No rows updated — row may not exist");
-        alert("Row not found in DB");
-        return;
-    }
-
-    localStorage.setItem("peopleEating", people);
-    alert("Saved!");
-}
-
-	</script>
-
-            <div id="tright">
-                <h2>To Do Today</h2>
-            </div>
-
-            <div id="bleft">
-                <h2>Special Diets Needed</h2>
-            </div>
-
-            <div id="bright">
-                <h2>Grocery List</h2>
-            </div>
-
-        </div>
+		</div>
+	</div>
+	
+	<!-- Include database.js with shopping list functions -->
+	<script src="database.js"></script>
+	
+	<!-- Include your calendar script -->
+	<script src="index.js"></script>
 </body>
-
 </html>
-			
