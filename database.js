@@ -689,7 +689,14 @@ window.addEventListener('storage', function(event) {
  * Fetch all inventory items from the database
  * @returns {Promise<Array>} - Array of inventory items with full details
  */
+// database.js - Update the fetchInventoryItems function
+
 window.fetchInventoryItems = async function() {
+    if (!window.supabaseClient) {
+        console.error('Supabase client not initialized');
+        return [];
+    }
+    
     try {
         const { data, error } = await window.supabaseClient
             .from('INVENTORY_ITEMS')
@@ -721,7 +728,7 @@ window.fetchInventoryItems = async function() {
 
         if (error) {
             console.error('Error fetching inventory items:', error);
-            throw error;
+            return [];
         }
 
         // Transform data to match the table structure
@@ -729,17 +736,20 @@ window.fetchInventoryItems = async function() {
             id: item.ItemID,
             Name: item.INGREDIENTS?.Name || 'Unknown',
             category: item.INVENTORY_CATEGORIES?.Name || 'Uncategorized',
-            Units: item.NumUnits,
-            SurplusPkgs: item.SurplusPkgs,
-            QtyInPkgs: item.QtyInPkg,
-            UnitOz: parseFloat(item.Unit) || 0,
-            MinQty: item.MinQty,
-            NumInUnit: item.NumInUnit,
+            UnitType: item.Unit || 'Package',      // This is the measurement unit (from database Unit field)
+            NumUnits: item.NumUnits || 0,          // This is the quantity number
+            NumInUnit: item.NumInUnit || 0,
+            SurplusPkgs: item.SurplusPkgs || 0,
+            QtyInPkgs: item.QtyInPkg || 0,
+            UnitOz: parseFloat(item.Unit) || 0,    // This might need to be separate if Unit is for measurement
+            MinQty: item.MinQty || 0,
             IngredientID: item.IngredientID,
             CatID: item.CatID,
             LastUpdate: item.LastUpdate
         }));
 
+        console.log(`Fetched ${transformedData.length} inventory items`);
+        console.log('First item sample:', transformedData[0]); // Debug log
         return transformedData;
 
     } catch (error) {
@@ -753,7 +763,14 @@ window.fetchInventoryItems = async function() {
  * @param {Object} itemData - Inventory item data
  * @returns {Promise<Object>} - Created item
  */
+// In addInventoryItem function, update the processedItem mapping:
+
 window.addInventoryItem = async function(itemData) {
+    if (!window.supabaseClient) {
+        console.error('Supabase client not initialized');
+        return { success: false, error: 'Database not connected' };
+    }
+    
     try {
         // First, check if ingredient exists, if not create it
         let ingredientId = itemData.IngredientID;
@@ -774,7 +791,7 @@ window.addInventoryItem = async function(itemData) {
                     .from('INGREDIENTS')
                     .insert([{
                         Name: itemData.Name,
-                        BaseUnit: itemData.UnitOz.toString(),
+                        BaseUnit: itemData.UnitType || 'Package',  // Use UnitType for BaseUnit
                         NutritionBaseServing: 1,
                         Calories: 0,
                         Protein: 0
@@ -782,7 +799,10 @@ window.addInventoryItem = async function(itemData) {
                     .select()
                     .single();
                 
-                if (ingredientError) throw ingredientError;
+                if (ingredientError) {
+                    console.error('Error creating ingredient:', ingredientError);
+                    return { success: false, error: ingredientError.message };
+                }
                 ingredientId = newIngredient.IngredientID;
             }
         }
@@ -806,56 +826,63 @@ window.addInventoryItem = async function(itemData) {
                     .select()
                     .single();
                 
-                if (catError) throw catError;
+                if (catError) {
+                    console.error('Error creating category:', catError);
+                    return { success: false, error: catError.message };
+                }
                 catId = newCategory.CatID;
             }
         }
         
-        // Insert inventory item
+        // Insert inventory item - NOTE THE FIELD NAMES MATCH THE DATABASE SCHEMA
         const { data, error } = await window.supabaseClient
             .from('INVENTORY_ITEMS')
             .insert([{
                 IngredientID: ingredientId,
-                NumUnits: itemData.Units || 0,
-                NumInUnit: itemData.NumInUnit || 0,
-                SurplusPkgs: itemData.SurplusPkgs || 0,
-                QtyInPkg: itemData.QtyInPkgs || 0,
-                Unit: itemData.UnitOz.toString(),
-                MinQty: itemData.MinQty || 0,
+                NumUnits: Number(itemData.NumUnits) || 0,           // Quantity number
+                NumInUnit: Number(itemData.NumInUnit) || 0,
+                SurplusPkgs: Number(itemData.SurplusPkgs) || 0,
+                QtyInPkg: Number(itemData.QtyInPkgs) || 0,
+                Unit: itemData.UnitType || 'Package',               // Measurement unit
+                MinQty: Number(itemData.MinQty) || 0,
                 CatID: catId,
                 LastUpdate: new Date().toISOString().split('T')[0]
             }])
             .select()
             .single();
         
-        if (error) throw error;
+        if (error) {
+            console.error('Error adding inventory item:', error);
+            return { success: false, error: error.message };
+        }
         
         console.log('Inventory item added successfully:', data);
         return { success: true, data };
         
     } catch (error) {
-        console.error('Error adding inventory item:', error);
+        console.error('Error in addInventoryItem:', error);
         return { success: false, error: error.message };
     }
 };
 
-/**
- * Update an existing inventory item
- * @param {number} itemId - Item ID to update
- * @param {Object} updates - Updated values
- * @returns {Promise<Object>} - Updated item
- */
+// Update the updateInventoryItem function similarly:
+
 window.updateInventoryItem = async function(itemId, updates) {
+    if (!window.supabaseClient) {
+        console.error('Supabase client not initialized');
+        return { success: false, error: 'Database not connected' };
+    }
+    
     try {
-        // Prepare update data
+        // Prepare update data - map frontend fields to database fields
         const updateData = {};
         
-        if (updates.Units !== undefined) updateData.NumUnits = updates.Units;
-        if (updates.SurplusPkgs !== undefined) updateData.SurplusPkgs = updates.SurplusPkgs;
-        if (updates.QtyInPkgs !== undefined) updateData.QtyInPkg = updates.QtyInPkgs;
-        if (updates.UnitOz !== undefined) updateData.Unit = updates.UnitOz.toString();
-        if (updates.MinQty !== undefined) updateData.MinQty = updates.MinQty;
-        if (updates.NumInUnit !== undefined) updateData.NumInUnit = updates.NumInUnit;
+        if (updates.NumUnits !== undefined) updateData.NumUnits = Number(updates.NumUnits);
+        if (updates.SurplusPkgs !== undefined) updateData.SurplusPkgs = Number(updates.SurplusPkgs);
+        if (updates.QtyInPkgs !== undefined) updateData.QtyInPkg = Number(updates.QtyInPkgs);
+        if (updates.UnitType !== undefined) updateData.Unit = updates.UnitType;  // Map UnitType to Unit
+        if (updates.MinQty !== undefined) updateData.MinQty = Number(updates.MinQty);
+        if (updates.NumInUnit !== undefined) updateData.NumInUnit = Number(updates.NumInUnit);
         
         // Always update LastUpdate
         updateData.LastUpdate = new Date().toISOString().split('T')[0];
@@ -878,7 +905,10 @@ window.updateInventoryItem = async function(itemId, updates) {
                     .select()
                     .single();
                 
-                if (catError) throw catError;
+                if (catError) {
+                    console.error('Error creating category:', catError);
+                    return { success: false, error: catError.message };
+                }
                 updateData.CatID = newCategory.CatID;
             }
         }
@@ -899,7 +929,10 @@ window.updateInventoryItem = async function(itemId, updates) {
                     .update({ Name: updates.Name })
                     .eq('IngredientID', currentItem.IngredientID);
                 
-                if (ingredientError) throw ingredientError;
+                if (ingredientError) {
+                    console.error('Error updating ingredient:', ingredientError);
+                    return { success: false, error: ingredientError.message };
+                }
             }
         }
         
@@ -911,17 +944,19 @@ window.updateInventoryItem = async function(itemId, updates) {
             .select()
             .single();
         
-        if (error) throw error;
+        if (error) {
+            console.error('Error updating inventory item:', error);
+            return { success: false, error: error.message };
+        }
         
-        console.log('Inventory item updated successfully:', data);
+        console.log('Inventory item updated successfully');
         return { success: true, data };
         
     } catch (error) {
-        console.error('Error updating inventory item:', error);
+        console.error('Error in updateInventoryItem:', error);
         return { success: false, error: error.message };
     }
 };
-
 /**
  * Delete an inventory item
  * @param {number} itemId - Item ID to delete

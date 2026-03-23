@@ -1,4 +1,4 @@
-// inventory.js - Complete inventory management with correct field mapping
+// inventory.js - Complete inventory management with correct Tabulator methods
 
 // Global table variable
 let inventoryTable = null;
@@ -72,7 +72,7 @@ async function initInventoryTable() {
                 { title: "Name", field: "Name", editor: "input", validator: "required", width: 180 },
                 { title: "Category", field: "category", editor: "input", width: 120, editable: true },
                 { 
-                    title: "Unit Type", 
+                    title: "Unit", 
                     field: "UnitType", 
                     editor: "select", 
                     editorParams: {
@@ -392,8 +392,8 @@ async function saveAllChanges() {
             const processedItem = {
                 Name: item.Name ? item.Name.trim() : '',
                 category: item.category || 'Uncategorized',
-                UnitType: item.UnitType || "Package",  // This is the unit dropdown
-                NumUnits: Number(item.NumUnits) || 0,  // This is the quantity number
+                UnitType: item.UnitType || "Package",
+                NumUnits: Number(item.NumUnits) || 0,
                 NumInUnit: Number(item.NumInUnit) || 1,
                 SurplusPkgs: Number(item.SurplusPkgs) || 0,
                 QtyInPkgs: Number(item.QtyInPkgs) || 0,
@@ -416,12 +416,15 @@ async function saveAllChanges() {
                 
                 if (result.success) {
                     changes.push(`✓ Added "${processedItem.Name}"`);
-                    // Update the row with the new ID
-                    const row = inventoryTable.getRowFromData(item);
-                    if (row) {
-                        row.update({ id: result.data.ItemID });
-                        // Update the item in currentData reference
-                        item.id = result.data.ItemID;
+                    // Update the row with the new ID - find the row by its position
+                    const rows = inventoryTable.getRows();
+                    for (let i = 0; i < rows.length; i++) {
+                        const rowData = rows[i].getData();
+                        if (rowData === item || (rowData.Name === item.Name && !rowData.id)) {
+                            rows[i].update({ id: result.data.ItemID });
+                            item.id = result.data.ItemID;
+                            break;
+                        }
                     }
                 } else {
                     errors.push(`✗ Failed to add "${processedItem.Name}": ${result.error}`);
@@ -665,8 +668,8 @@ async function addItemToCategory(category) {
     inventoryTable.addRow({
         Name: '',
         category: category,
-        UnitType: "Package",  // This is the unit dropdown
-        NumUnits: 0,          // This is the quantity number
+        UnitType: "Package",
+        NumUnits: 0,
         NumInUnit: 1,
         SurplusPkgs: 0,
         QtyInPkgs: 0,
