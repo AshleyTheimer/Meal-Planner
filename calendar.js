@@ -286,12 +286,6 @@ function initCalendar() {
   calendar.render();
 }
 
-function switchmealToUppercase(meal) {
-  if (meal === "breakfast") return "Breakfast";
-  if (meal === "lunch") return "Lunch";
-  if (meal === "dinner") return "Dinner";
-}
-
 // ===============================
 // MODAL CONTROLS
 // ===============================
@@ -325,15 +319,21 @@ function initModalControls() {
 // EVENT CLICK
 // ===============================
 
+function switchMealToUppercase(meal) {
+  if (!meal) return "";
+  return meal.charAt(0).toUpperCase() + meal.slice(1).toLowerCase();
+}
+
 function onEventClick(info) {
   selectedEvent = info.event;
   const date = selectedEvent.start;
   const dayName = date.toLocaleDateString("en-US", { weekday: "long" });
   const meal = selectedEvent.extendedProps.meal;
+  console.log("meal:", meal);
   
   const categoryFilter = document.getElementById("categoryFilter");
   if (categoryFilter) {
-    categoryFilter.value = switchmealToUppercase(meal);
+    categoryFilter.value = meal;
     categoryFilter.dispatchEvent(new Event('change'));
   }
   
@@ -372,7 +372,7 @@ function onDateClick(info) {
   
   const categoryFilter = document.getElementById("categoryFilter");
   if (categoryFilter) {
-    categoryFilter.value = switchmealToUppercase(meal);
+    categoryFilter.value = meal;
     categoryFilter.dispatchEvent(new Event('change'));
   }
   
@@ -766,6 +766,11 @@ async function saveMenuChanges() {
   for (const change of uniqueDraftChanges) {
     try {
       const isBreakfast = change.Category === "breakfast";
+      // Ensure SectionID exists
+      if (!change.SectionID) {
+        const date = new Date(selectedEvent.start);
+        change.SectionID = await ensureSection(date, change.Category);
+      }
       
       if (change.type === "add" || change.type === "update") {
         const table = isBreakfast ? "SAVED_SECTIONS" : "MENU_ITEMS";
