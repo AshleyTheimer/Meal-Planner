@@ -142,7 +142,11 @@ async function loadMealTable(){
 
     const tableData = {};
     data.forEach(row=>{
-        if(!row.DIET_TYPES || row.DIET_TYPES.CurrentServings <= 0) return;
+        if(
+			!row.DIET_TYPES || 
+			row.DIET_TYPES.CurrentServings <= 0 ||
+			row.DIET_TYPES.Name == "Regular"
+		) return;
 
         const diet = row.DIET_TYPES.Name;
         const day = row.DayID;

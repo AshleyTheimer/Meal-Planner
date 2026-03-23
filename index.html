@@ -338,6 +338,31 @@
 		document.addEventListener('DOMContentLoaded', async function() {
 			// Load people count
 			await loadPeople();
+			await loadSpecialDiets();
+			
+			// for special diets
+			document.getElementById("specialDietsForm").addEventListener("submit", async (e) => {
+			e.preventDefault();
+
+			const rows = document.querySelectorAll("#specialDietsContainer > div");
+
+			for (let row of rows) {
+				const name = row.querySelector("label").innerText.trim();
+				const checked = row.querySelector(".diet-check").checked;
+				const value = checked ? parseInt(row.querySelector(".diet-count").value) : 0;
+
+				const { error } = await window.supabaseClient
+					.from("DIET_TYPES")
+					.update({ CurrentServings: value })
+					.eq("Name", name);
+
+				if (error) {
+					console.error("Error updating", name, error);
+				}
+			}
+
+			alert("Special diets saved!");
+		});
 			
 			// Wait for database.js to load if it exists
 			if (typeof window.getCurrentWeekIngredients === 'undefined') {
@@ -366,6 +391,79 @@
 				startPeriodicRefresh();
 			}
 		});
+		
+		// ===========================
+		// SPECIAL DIETS FUNCTIONALITY
+		// ===========================
+		
+		async function loadSpecialDiets() {
+			const container = document.getElementById("specialDietsContainer");
+
+			const { data, error } = await window.supabaseClient
+				.from("DIET_TYPES")
+				.select("Name, CurrentServings")
+				.neq("Name", "Regular"); // exclude Regular
+
+			if (error) {
+				console.error(error);
+				return;
+			}
+
+			container.innerHTML = "";
+
+			data.forEach(diet => {
+				const row = document.createElement("div");
+
+				const checked = diet.CurrentServings > 0;
+
+				row.innerHTML = `
+					<label>
+						<input type="checkbox" class="diet-check" ${checked ? "checked" : ""}>
+						${diet.Name}
+					</label>
+					<input type="number" class="diet-count" min="0" value="${diet.CurrentServings || 0}" ${checked ? "" : "disabled"}>
+        `		;
+
+				const checkbox = row.querySelector(".diet-check");
+				const input = row.querySelector(".diet-count");
+
+				checkbox.addEventListener("change", () => {
+					if (checkbox.checked) {
+						input.disabled = false;
+						if (input.value == 0) input.value = 1;
+					} else {
+						input.disabled = true;
+						input.value = 0;
+					}
+				});
+
+				container.appendChild(row);
+			});
+		}
+		
+		/*document.getElementById("specialDietsForm").addEventListener("submit", async (e) => {
+			e.preventDefault();
+
+			const rows = document.querySelectorAll("#specialDietsContainer > div");
+
+			for (let row of rows) {
+				const name = row.querySelector("label").innerText.trim();
+				const checked = row.querySelector(".diet-check").checked;
+				const value = checked ? parseInt(row.querySelector(".diet-count").value) : 0;
+
+				const { error } = await window.supabaseClient
+					.from("DIET_TYPES")
+					.update({ CurrentServings: value })
+					.eq("Name", name);
+
+				if (error) {
+					console.error("Error updating", name, error);
+				}
+			}
+
+			alert("Special diets saved!");
+		});*/
+		
 	</script>
 </head>
 
@@ -386,6 +484,11 @@
 
 		<div id="bleft">
 			<h2>Special Diets Needed</h2>
+			
+			<form id="specialDietsForm">
+				<div id="specialDietsContainer"></div>
+				<button type="submit">Save Special Diets</button>
+			</form>
 		</div>
 
 		<div id="bright">
@@ -404,6 +507,6 @@
 	<script src="database.js"></script>
 	
 	<!-- Include your calendar script -->
-	<script src="index.js"></script>
+	<!-- <script src="index.js"></script> -->
 </body>
 </html>
