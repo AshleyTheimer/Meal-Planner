@@ -149,6 +149,9 @@
                 allRecipes = data;
         }    
     </script> 
+	
+	<script src="add_ingr.js"></script>
+	
 <link rel="stylesheet" href="nav_bar_style.css">
 </head>
 
@@ -312,11 +315,13 @@
 	let currentEditingRecipeId = null;
 
     // Add first ingredient automatically when page loads
-    document.addEventListener("DOMContentLoaded", () => {
-        addIngredientRow();
+    document.addEventListener("DOMContentLoaded", async () => {
+        await loadIngredients();
+		addIngredientRow();
 		loadIngredients();
 		loadRecipes();
 		setupRecipeNameLookup();
+		setupIngredientFormHandler(allIngredients);
     });
 
     function addIngredientRow() {
@@ -496,18 +501,7 @@
             suggestions.appendChild(addOption);
         });
     }
-
-    function openModal() {
-        document.getElementById("ingredientModal").style.display = "block";
-    }
-
-    function closeModal() {
-        document.getElementById("ingredientModal").style.display = "none";
-    }
-    
-    
-    
-    
+	
 
     // Prevent Enter from submitting form (except inside input)
     document.getElementById("recipeForm").addEventListener("keydown", function(e) {
@@ -635,51 +629,6 @@
     }
 });
     
-    //Automatic Ingredient info lookup Functions
-    async function searchUSDA(name) {
-        const ingredientSearchUpdate = document.getElementById("ingredientSearchUpdate");
-            ingredientSearchUpdate.textContent = "Searching for ingredient information.";
-        const response = await fetch(
-            `https://api.nal.usda.gov/fdc/v1/foods/search?query=${name}&dataType=Foundation&api_key=sNbHK9HG22FSe5DlfO25RiPhoMe64ECUUpd3GyFh`
-        )
-
-        const data = await response.json()
-        console.log(data.foods.name);
-        return data.foods
-    }
-    
-    async function getFoodDetails(fdcId) {
-        const response = await fetch(
-            `https://api.nal.usda.gov/fdc/v1/food/${fdcId}?api_key=sNbHK9HG22FSe5DlfO25RiPhoMe64ECUUpd3GyFh`
-        )
-
-        return await response.json()
-    }
-    
-    function extractNutrition(foodData) {
-        const nutrients = foodData.foodNutrients || []
-
-        const calories = nutrients.find(n =>
-            n.nutrient?.name?.toLowerCase().includes("energy")
-        )?.amount
-
-        const protein = nutrients.find(n =>
-            n.nutrient?.name?.toLowerCase().includes("protein")
-        )?.amount
-
-        const ingredientSearchUpdate = document.getElementById("ingredientSearchUpdate");
-        if (!calories || !protein) {
-            //throw new Error("Missing nutrients")
-            return null;
-        }
-        
-        ingredientSearchUpdate.textContent = ".";
-
-        return {
-            Calories: calories,
-            Protein: protein
-        }
-    }
     
     async function setupRecipeNameLookup() {
         const recipeInput = document.getElementById("searchRecipeName");
@@ -744,80 +693,8 @@
     }
     
     
-	let currentSearchId = 0; // prevents old searches overwriting new ones
+	// let currentSearchId = 0; // prevents old searches overwriting new ones
 
-    async function doUSDAQuery(query, searchId) {
-        const ingredientSearchUpdate = document.getElementById("ingredientSearchUpdate");
-        const spinner = document.getElementById("ingredientSearchSpinner");
-
-        if (query.length < 3) {
-            ingredientSearchUpdate.textContent = "Please enter at least 3 characters.";
-            return;
-        }
-
-        try {
-            spinner.style.display = "block";
-            ingredientSearchUpdate.textContent = "Searching for ingredient information...";
-
-            const foods = await searchUSDA(query);
-
-            if (searchId !== currentSearchId) return; // ignore outdated search
-
-            spinner.style.display = "none";
-
-            if (!foods || foods.length === 0) {
-                ingredientSearchUpdate.textContent = "No ingredients found yet. Please enter manually.";
-                return;
-            }
-
-            let selectedFood = foods.find(f =>
-                f.description.toLowerCase() === query.toLowerCase()
-            );
-
-            if (!selectedFood) {
-                selectedFood = foods.find(f =>
-                    f.description.toLowerCase().startsWith(query.toLowerCase())
-                );
-            }
-
-            if (!selectedFood) {
-                selectedFood = foods.find(f =>
-                    f.description.toLowerCase().includes(query.toLowerCase())
-                );
-            }
-
-            if (!selectedFood) {
-                selectedFood = foods[0];
-            }
-            const foodDetails = await getFoodDetails(selectedFood.fdcId);
-            const nutrition = extractNutrition(foodDetails);
-
-            if (!nutrition) {
-                ingredientSearchUpdate.textContent = "Nutrition data incomplete. Please enter manually.";
-                return;
-            }
-
-            const { Calories, Protein } = nutrition;
-
-            document.querySelector('input[name="ingr_amount"]').value = 100;
-            document.querySelector('select[name="ingr-measurement"]').value = "g";
-            document.querySelector("input[name='calories']").value = Calories.toFixed(2);
-            document.querySelector("input[name='protein']").value = Protein.toFixed(2);
-
-            ingredientSearchUpdate.innerHTML = `Ingredient information for <em>"${foodDetails.description}"</em> loaded.`;
-        } catch (err) {
-            console.error("USDA lookup failed:", err);
-            ingredientSearchUpdate.textContent = "Unable to retrieve nutrition data. Please enter manually.";
-        }
-    }
-
-    function searchIngredient() {
-        const ingrInput = document.getElementById("ingredientName");
-        const query = ingrInput.value.trim();
-
-        currentSearchId++; // increment search ID to cancel older searches
-        doUSDAQuery(query, currentSearchId);
-    }
 
     async function searchRecipes(query) {
         const { data, error } = await window.supabaseClient
@@ -899,62 +776,6 @@
             console.error("Error loading recipe:", err);
         }
     }
-    
-    
-    // Handle Ingredient submission
-  document.getElementById("ingredientForm").addEventListener("submit", async function(e) {
-    e.preventDefault();
-
-    const ingrName = document.querySelector("#ingredientName").value.trim();
-    const calories = document.querySelector("input[name='calories']").value;
-    const protein = document.querySelector("input[name='protein']").value;
-
-    try {
-
-        // Insert ingredient
-        const { data: ingrData, error: ingrError } = await window.supabaseClient
-            .from("INGREDIENTS")
-            .insert([{
-                Name: ingrName,
-                Calories: calories,
-                Protein: protein
-            }])
-            .select()
-            .single();
-
-        if (ingrError) throw ingrError;
-
-        const ingredientId = ingrData.IngredientID;
-
-        // Handle allergens
-        const checkboxes = document.querySelectorAll('input[name="Allergen"]:checked');
-        const selectedValues = Array.from(checkboxes).map(cb => parseInt(cb.value));
-
-        if (selectedValues.length > 0) {
-            const allergenRows = selectedValues.map(dietId => ({
-                IngredientID: ingredientId,
-                DietID: dietId
-            }));
-
-            const { error: allergenError } = await window.supabaseClient
-                .from("ALLERGENS")
-                .insert(allergenRows);
-
-            if (allergenError) throw allergenError;
-        }
-
-        alert("Ingredient saved!");
-        ingredientForm.reset();
-        closeModal();
-        allIngredients.push(ingrData);
-
-    } catch (err) {
-        console.error("Ingredient insert error:", err);
-        alert("Error saving ingredient.");
-    }
-});
-
-
 
 </script>
 <!--<script src="recipeScript.js"-->

@@ -1,0 +1,180 @@
+// Javascript for add ingredient modal
+
+function openModal() {
+    document.getElementById("ingredientModal").style.display = "block";
+}
+
+function closeModal() {
+    document.getElementById("ingredientModal").style.display = "none";
+}
+
+
+let currentSearchId = 0;
+
+async function searchUSDA(name) {
+    const updateEl = document.getElementById(getUpdateElementId());
+    updateEl.textContent = "Searching for ingredient information.";
+
+    const response = await fetch(
+        `https://api.nal.usda.gov/fdc/v1/foods/search?query=${name}&dataType=Foundation&api_key=sNbHK9HG22FSe5DlfO25RiPhoMe64ECUUpd3GyFh`
+    );
+
+    const data = await response.json();
+    return data.foods;
+}
+
+async function getFoodDetails(fdcId) {
+    const response = await fetch(
+        `https://api.nal.usda.gov/fdc/v1/food/${fdcId}?api_key=sNbHK9HG22FSe5DlfO25RiPhoMe64ECUUpd3GyFh`
+    );
+
+    return await response.json();
+}
+
+function extractNutrition(foodData) {
+    const nutrients = foodData.foodNutrients || [];
+
+    const calories = nutrients.find(n =>
+        n.nutrient?.name?.toLowerCase().includes("energy")
+    )?.amount;
+
+    const protein = nutrients.find(n =>
+        n.nutrient?.name?.toLowerCase().includes("protein")
+    )?.amount;
+
+    if (!calories || !protein) return null;
+
+    return {
+        Calories: calories,
+        Protein: protein
+    };
+}
+
+async function doUSDAQuery(query, searchId) {
+    const updateEl = document.getElementById(getUpdateElementId());
+    const spinner = document.getElementById(getSpinnerId());
+
+    if (query.length < 3) {
+        updateEl.textContent = "Please enter at least 3 characters.";
+        return;
+    }
+
+    try {
+        spinner.style.display = "block";
+        updateEl.textContent = "Searching for ingredient information...";
+
+        const foods = await searchUSDA(query);
+
+        if (searchId !== currentSearchId) return;
+
+        spinner.style.display = "none";
+
+        if (!foods || foods.length === 0) {
+            updateEl.textContent = "No ingredients found yet. Please enter manually.";
+            return;
+        }
+
+        let selectedFood =
+            foods.find(f => f.description.toLowerCase() === query.toLowerCase()) ||
+            foods.find(f => f.description.toLowerCase().startsWith(query.toLowerCase())) ||
+            foods.find(f => f.description.toLowerCase().includes(query.toLowerCase())) ||
+            foods[0];
+
+        const foodDetails = await getFoodDetails(selectedFood.fdcId);
+        const nutrition = extractNutrition(foodDetails);
+
+        if (!nutrition) {
+            updateEl.textContent = "Nutrition data incomplete. Please enter manually.";
+            return;
+        }
+
+        document.querySelector('input[name="ingr_amount"]').value = 100;
+        document.querySelector('select[name="ingr-measurement"]').value = "g";
+        document.querySelector("input[name='calories']").value = nutrition.Calories.toFixed(2);
+        document.querySelector("input[name='protein']").value = nutrition.Protein.toFixed(2);
+
+        updateEl.innerHTML = `Ingredient info for <em>"${foodDetails.description}"</em> loaded.`;
+
+    } catch (err) {
+        console.error(err);
+        updateEl.textContent = "Unable to retrieve nutrition data.";
+    }
+}
+
+function searchIngredient() {
+    const query = document.getElementById("ingredientName").value.trim();
+    currentSearchId++;
+    doUSDAQuery(query, currentSearchId);
+}
+
+
+function setupIngredientFormHandler(allIngredients) {
+    document.getElementById("ingredientForm")
+        .addEventListener("submit", async function(e) {
+
+        e.preventDefault();
+
+        const ingrName = document.querySelector("#ingredientName").value.trim();
+        const calories = document.querySelector("input[name='calories']").value;
+        const protein = document.querySelector("input[name='protein']").value;
+
+        try {
+				const ingrAmount = document.querySelector("input[name='ingr_amount']").value;
+				const ingrUnit = document.querySelector("select[name='ingr-measurement']").value;
+
+				const { data: ingrData, error } = await window.supabaseClient
+					.from("INGREDIENTS")
+					.insert([{
+						Name: ingrName,
+						BaseUnit: ingrUnit,
+						NutritionBaseServing: ingrAmount,
+						Calories: calories,
+						Protein: protein
+					}])
+					.select()
+					.single();
+
+            if (error) throw error;
+
+            const ingredientId = ingrData.IngredientID;
+
+            const checkboxes = document.querySelectorAll('input[name="Allergen"]:checked');
+            const selectedValues = Array.from(checkboxes).map(cb => parseInt(cb.value));
+
+            if (selectedValues.length > 0) {
+                await window.supabaseClient
+                    .from("ALLERGENS")
+                    .insert(selectedValues.map(dietId => ({
+                        IngredientID: ingredientId,
+                        DietID: dietId
+                    })));
+            }
+
+            alert("Ingredient saved!");
+            ingredientForm.reset();
+            closeModal();
+
+            // update global ingredient list
+            if (allIngredients) {
+                allIngredients.push(ingrData);
+            }
+
+        } catch (err) {
+            console.error(err);
+            alert("Error saving ingredient.");
+        }
+    });
+}
+
+
+function getUpdateElementId() {
+    return document.getElementById("ingredientSearchUpdate")
+        ? "ingredientSearchUpdate"
+        : "nameSearchUpdate";
+}
+
+function getSpinnerId() {
+    return document.getElementById("ingredientSearchSpinner")
+        ? "ingredientSearchSpinner"
+        : "nameSearchUpdateSpinner";
+}
