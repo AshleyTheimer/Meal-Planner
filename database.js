@@ -679,3 +679,433 @@ window.addEventListener('storage', function(event) {
   window.loadRecipes();
 
 });
+
+
+// ===============================
+// INVENTORY FUNCTIONALITY
+// ===============================
+
+/**
+ * Fetch all inventory items from the database
+ * @returns {Promise<Array>} - Array of inventory items with full details
+ */
+window.fetchInventoryItems = async function() {
+    try {
+        const { data, error } = await window.supabaseClient
+            .from('INVENTORY_ITEMS')
+            .select(`
+                ItemID,
+                IngredientID,
+                NumUnits,
+                NumInUnit,
+                SurplusPkgs,
+                QtyInPkg,
+                Unit,
+                MinQty,
+                LastUpdate,
+                CatID,
+                INGREDIENTS (
+                    IngredientID,
+                    Name,
+                    BaseUnit,
+                    NutritionBaseServing,
+                    Calories,
+                    Protein
+                ),
+                INVENTORY_CATEGORIES (
+                    CatID,
+                    Name
+                )
+            `)
+            .order('ItemID');
+
+        if (error) {
+            console.error('Error fetching inventory items:', error);
+            throw error;
+        }
+
+        // Transform data to match the table structure
+        const transformedData = data.map(item => ({
+            id: item.ItemID,
+            Name: item.INGREDIENTS?.Name || 'Unknown',
+            category: item.INVENTORY_CATEGORIES?.Name || 'Uncategorized',
+            Units: item.NumUnits,
+            SurplusPkgs: item.SurplusPkgs,
+            QtyInPkgs: item.QtyInPkg,
+            UnitOz: parseFloat(item.Unit) || 0,
+            MinQty: item.MinQty,
+            NumInUnit: item.NumInUnit,
+            IngredientID: item.IngredientID,
+            CatID: item.CatID,
+            LastUpdate: item.LastUpdate
+        }));
+
+        return transformedData;
+
+    } catch (error) {
+        console.error('Error in fetchInventoryItems:', error);
+        return [];
+    }
+};
+
+/**
+ * Add a new inventory item to the database
+ * @param {Object} itemData - Inventory item data
+ * @returns {Promise<Object>} - Created item
+ */
+window.addInventoryItem = async function(itemData) {
+    try {
+        // First, check if ingredient exists, if not create it
+        let ingredientId = itemData.IngredientID;
+        
+        if (!ingredientId) {
+            // Check if ingredient with this name exists
+            const { data: existingIngredient } = await window.supabaseClient
+                .from('INGREDIENTS')
+                .select('IngredientID')
+                .eq('Name', itemData.Name)
+                .single();
+            
+            if (existingIngredient) {
+                ingredientId = existingIngredient.IngredientID;
+            } else {
+                // Create new ingredient
+                const { data: newIngredient, error: ingredientError } = await window.supabaseClient
+                    .from('INGREDIENTS')
+                    .insert([{
+                        Name: itemData.Name,
+                        BaseUnit: itemData.UnitOz.toString(),
+                        NutritionBaseServing: 1,
+                        Calories: 0,
+                        Protein: 0
+                    }])
+                    .select()
+                    .single();
+                
+                if (ingredientError) throw ingredientError;
+                ingredientId = newIngredient.IngredientID;
+            }
+        }
+        
+        // Get category ID
+        let catId = itemData.CatID;
+        if (!catId && itemData.category) {
+            const { data: category } = await window.supabaseClient
+                .from('INVENTORY_CATEGORIES')
+                .select('CatID')
+                .eq('Name', itemData.category)
+                .single();
+            
+            if (category) {
+                catId = category.CatID;
+            } else {
+                // Create new category
+                const { data: newCategory, error: catError } = await window.supabaseClient
+                    .from('INVENTORY_CATEGORIES')
+                    .insert([{ Name: itemData.category }])
+                    .select()
+                    .single();
+                
+                if (catError) throw catError;
+                catId = newCategory.CatID;
+            }
+        }
+        
+        // Insert inventory item
+        const { data, error } = await window.supabaseClient
+            .from('INVENTORY_ITEMS')
+            .insert([{
+                IngredientID: ingredientId,
+                NumUnits: itemData.Units || 0,
+                NumInUnit: itemData.NumInUnit || 0,
+                SurplusPkgs: itemData.SurplusPkgs || 0,
+                QtyInPkg: itemData.QtyInPkgs || 0,
+                Unit: itemData.UnitOz.toString(),
+                MinQty: itemData.MinQty || 0,
+                CatID: catId,
+                LastUpdate: new Date().toISOString().split('T')[0]
+            }])
+            .select()
+            .single();
+        
+        if (error) throw error;
+        
+        console.log('Inventory item added successfully:', data);
+        return { success: true, data };
+        
+    } catch (error) {
+        console.error('Error adding inventory item:', error);
+        return { success: false, error: error.message };
+    }
+};
+
+/**
+ * Update an existing inventory item
+ * @param {number} itemId - Item ID to update
+ * @param {Object} updates - Updated values
+ * @returns {Promise<Object>} - Updated item
+ */
+window.updateInventoryItem = async function(itemId, updates) {
+    try {
+        // Prepare update data
+        const updateData = {};
+        
+        if (updates.Units !== undefined) updateData.NumUnits = updates.Units;
+        if (updates.SurplusPkgs !== undefined) updateData.SurplusPkgs = updates.SurplusPkgs;
+        if (updates.QtyInPkgs !== undefined) updateData.QtyInPkg = updates.QtyInPkgs;
+        if (updates.UnitOz !== undefined) updateData.Unit = updates.UnitOz.toString();
+        if (updates.MinQty !== undefined) updateData.MinQty = updates.MinQty;
+        if (updates.NumInUnit !== undefined) updateData.NumInUnit = updates.NumInUnit;
+        
+        // Always update LastUpdate
+        updateData.LastUpdate = new Date().toISOString().split('T')[0];
+        
+        // Handle category update
+        if (updates.category) {
+            const { data: category } = await window.supabaseClient
+                .from('INVENTORY_CATEGORIES')
+                .select('CatID')
+                .eq('Name', updates.category)
+                .single();
+            
+            if (category) {
+                updateData.CatID = category.CatID;
+            } else {
+                // Create new category
+                const { data: newCategory, error: catError } = await window.supabaseClient
+                    .from('INVENTORY_CATEGORIES')
+                    .insert([{ Name: updates.category }])
+                    .select()
+                    .single();
+                
+                if (catError) throw catError;
+                updateData.CatID = newCategory.CatID;
+            }
+        }
+        
+        // Handle ingredient name update (if needed)
+        if (updates.Name) {
+            // Get current item to get IngredientID
+            const { data: currentItem } = await window.supabaseClient
+                .from('INVENTORY_ITEMS')
+                .select('IngredientID')
+                .eq('ItemID', itemId)
+                .single();
+            
+            if (currentItem) {
+                // Update ingredient name
+                const { error: ingredientError } = await window.supabaseClient
+                    .from('INGREDIENTS')
+                    .update({ Name: updates.Name })
+                    .eq('IngredientID', currentItem.IngredientID);
+                
+                if (ingredientError) throw ingredientError;
+            }
+        }
+        
+        // Update inventory item
+        const { data, error } = await window.supabaseClient
+            .from('INVENTORY_ITEMS')
+            .update(updateData)
+            .eq('ItemID', itemId)
+            .select()
+            .single();
+        
+        if (error) throw error;
+        
+        console.log('Inventory item updated successfully:', data);
+        return { success: true, data };
+        
+    } catch (error) {
+        console.error('Error updating inventory item:', error);
+        return { success: false, error: error.message };
+    }
+};
+
+/**
+ * Delete an inventory item
+ * @param {number} itemId - Item ID to delete
+ * @returns {Promise<Object>} - Deletion result
+ */
+window.deleteInventoryItem = async function(itemId) {
+    try {
+        const { error } = await window.supabaseClient
+            .from('INVENTORY_ITEMS')
+            .delete()
+            .eq('ItemID', itemId);
+        
+        if (error) throw error;
+        
+        console.log('Inventory item deleted successfully');
+        return { success: true };
+        
+    } catch (error) {
+        console.error('Error deleting inventory item:', error);
+        return { success: false, error: error.message };
+    }
+};
+
+/**
+ * Calculate total quantity for an inventory item
+ * @param {Object} item - Inventory item
+ * @returns {number} - Total quantity available
+ */
+window.calculateTotalQuantity = function(item) {
+    const mainStock = item.NumUnits * item.NumInUnit;
+    const surplusStock = item.SurplusPkgs * item.QtyInPkgs;
+    return mainStock + surplusStock;
+};
+
+/**
+ * Check if inventory is below minimum for any items
+ * @returns {Promise<Array>} - Items below minimum quantity
+ */
+window.checkLowInventory = async function() {
+    try {
+        const inventory = await window.fetchInventoryItems();
+        
+        const lowItems = inventory.filter(item => {
+            const totalQty = window.calculateTotalQuantity(item);
+            return totalQty < item.MinQty;
+        });
+        
+        return lowItems;
+        
+    } catch (error) {
+        console.error('Error checking low inventory:', error);
+        return [];
+    }
+};
+
+/**
+ * Bulk update inventory quantities
+ * @param {Array} updates - Array of {itemId, field, value} updates
+ * @returns {Promise<Object>} - Update results
+ */
+window.bulkUpdateInventory = async function(updates) {
+    const results = [];
+    
+    for (const update of updates) {
+        const result = await window.updateInventoryItem(update.itemId, {
+            [update.field]: update.value
+        });
+        results.push({ ...update, success: result.success, error: result.error });
+    }
+    
+    return {
+        success: results.every(r => r.success),
+        results
+    };
+};
+
+/**
+ * Sync inventory table with database
+ * This function updates the Tabulator table with current database data
+ */
+window.syncInventoryTable = async function(table) {
+    try {
+        // Show loading indicator
+        if (table) {
+            table.setData([]);
+            table.setDataLoading(true);
+        }
+        
+        // Fetch latest inventory data
+        const inventoryData = await window.fetchInventoryItems();
+        
+        // Update table if provided
+        if (table && inventoryData.length > 0) {
+            table.setData(inventoryData);
+            console.log(`Synced ${inventoryData.length} inventory items`);
+        }
+        
+        return inventoryData;
+        
+    } catch (error) {
+        console.error('Error syncing inventory table:', error);
+        return [];
+    } finally {
+        if (table) {
+            table.setDataLoading(false);
+        }
+    }
+};
+
+/**
+ * Auto-refresh inventory table every 5 minutes
+ * @param {Object} table - Tabulator table instance
+ * @param {boolean} start - Start or stop auto-refresh
+ */
+let inventoryRefreshInterval = null;
+
+window.startInventoryAutoRefresh = function(table, intervalMinutes = 5) {
+    if (inventoryRefreshInterval) {
+        clearInterval(inventoryRefreshInterval);
+    }
+    
+    inventoryRefreshInterval = setInterval(async () => {
+        console.log('Auto-refreshing inventory data...');
+        await window.syncInventoryTable(table);
+    }, intervalMinutes * 60 * 1000);
+};
+
+window.stopInventoryAutoRefresh = function() {
+    if (inventoryRefreshInterval) {
+        clearInterval(inventoryRefreshInterval);
+        inventoryRefreshInterval = null;
+    }
+};
+
+/**
+ * Export inventory data to CSV
+ */
+window.exportInventoryToCSV = async function() {
+    try {
+        const inventory = await window.fetchInventoryItems();
+        
+        const headers = ['ID', 'Name', 'Category', 'Units', 'Surplus Pkgs', 'Qty in Pkgs', 'Unit Oz', 'Min Qty', '# in Unit', 'Total Quantity'];
+        
+        const csvRows = [headers];
+        
+        inventory.forEach(item => {
+            const totalQty = window.calculateTotalQuantity(item);
+            csvRows.push([
+                item.id,
+                item.Name,
+                item.category,
+                item.Units,
+                item.SurplusPkgs,
+                item.QtyInPkgs,
+                item.UnitOz,
+                item.MinQty,
+                item.NumInUnit,
+                totalQty
+            ]);
+        });
+        
+        const csvContent = csvRows.map(row => row.join(',')).join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `inventory-export-${new Date().toISOString().split('T')[0]}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        
+        return { success: true, data: inventory };
+        
+    } catch (error) {
+        console.error('Error exporting inventory:', error);
+        return { success: false, error: error.message };
+    }
+};
+
+/**
+ * Import inventory data from CSV (to be implemented based on format)
+ */
+window.importInventoryFromCSV = async function(file) {
+    // Implementation for CSV import would go here
+    console.log('CSV import not yet implemented');
+};
