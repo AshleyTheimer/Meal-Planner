@@ -441,28 +441,6 @@
 			});
 		}
 		
-		/*document.getElementById("specialDietsForm").addEventListener("submit", async (e) => {
-			e.preventDefault();
-
-			const rows = document.querySelectorAll("#specialDietsContainer > div");
-
-			for (let row of rows) {
-				const name = row.querySelector("label").innerText.trim();
-				const checked = row.querySelector(".diet-check").checked;
-				const value = checked ? parseInt(row.querySelector(".diet-count").value) : 0;
-
-				const { error } = await window.supabaseClient
-					.from("DIET_TYPES")
-					.update({ CurrentServings: value })
-					.eq("Name", name);
-
-				if (error) {
-					console.error("Error updating", name, error);
-				}
-			}
-
-			alert("Special diets saved!");
-		});*/
 		
 	</script>
 </head>
