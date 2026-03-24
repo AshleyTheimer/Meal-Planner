@@ -69,7 +69,7 @@ async function initInventoryTable() {
             movableColumns: true,
             height: "500px",
             columns: [
-                { title: "Name", field: "Name", editor: "input", validator: "required", width: 180 },
+                { title: "Name", field: "Name", editor: ingredientEditor, validator: "required", width: 180 },
                 { title: "Category", field: "category", editor: "input", width: 120, editable: true },
                 { 
                     title: "Unit", 
@@ -660,10 +660,29 @@ async function deleteRowWithConfirm(row, rowData) {
     }, 100);
 }
 
+let allIngredients = [];
+
+// Load ingredients from Supabase RPC
+async function loadIngredients() {
+    const { data, error } = await supabaseClient
+        .rpc('get_ingredients_not_in_inventory', {});
+    if (error) {
+        console.error('Error fetching ingredients:', error);
+        return;
+    }
+    allIngredients = data; // store globally
+    console.log('Ingredients not in inventory:', data);
+}
+
 // Function to add a new item to a specific category
 async function addItemToCategory(category) {
     if (!inventoryTable) return;
-    
+
+    // Ensure ingredients are loaded before adding the row
+    if (allIngredients.length === 0) {
+        await loadIngredients();
+    }
+
     // Add a new row with the category pre-filled and default values
     inventoryTable.addRow({
         Name: '',
@@ -677,10 +696,9 @@ async function addItemToCategory(category) {
         MinQty: 0,
         id: null
     });
-    
-    // Mark as unsaved
+
     markAsUnsaved();
-    
+
     // Scroll to the new row and focus on Name field
     setTimeout(() => {
         const rows = inventoryTable.getRows();
@@ -693,6 +711,109 @@ async function addItemToCategory(category) {
             }
         }
     }, 200);
+}
+
+// Ingredient editor for autocomplete
+function ingredientEditor(cell, onRendered, success, cancel) {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.placeholder = "Ingredient name";
+    input.style.width = "100%";
+    input.style.boxSizing = "border-box";
+
+    const hiddenId = document.createElement("input");
+    hiddenId.type = "hidden";
+
+    // Suggestions container outside the cell
+    const suggestions = document.createElement("div");
+    suggestions.style.position = "absolute";
+    suggestions.style.background = "white";
+    suggestions.style.border = "1px solid #ccc";
+    suggestions.style.maxHeight = "150px";
+    suggestions.style.overflowY = "auto";
+    suggestions.style.zIndex = 9999;
+    suggestions.style.display = "none";
+    document.body.appendChild(suggestions);
+
+    function positionSuggestions() {
+        const rect = input.getBoundingClientRect();
+        suggestions.style.top = rect.bottom + window.scrollY + "px";
+        suggestions.style.left = rect.left + window.scrollX + "px";
+        suggestions.style.width = rect.width + "px";
+    }
+
+    onRendered(() => {
+        input.focus();
+        positionSuggestions();
+    });
+
+    // Hide suggestions on blur
+    input.addEventListener("blur", () => {
+        setTimeout(() => suggestions.style.display = "none", 200);
+        const value = input.value.trim();
+        if (!value) cancel();
+        else success(value);
+    });
+
+    // Autocomplete
+    input.addEventListener("input", () => {
+        const query = input.value.toLowerCase();
+        suggestions.innerHTML = "";
+        if (!query) {
+            suggestions.style.display = "none";
+            return;
+        }
+
+        const matches = (allIngredients || [])
+            .filter(i => i.name && i.name.toLowerCase().includes(query))
+            .sort((a, b) => {
+                const aStarts = a.name.toLowerCase().startsWith(query);
+                const bStarts = b.name.toLowerCase().startsWith(query);
+                if (aStarts && !bStarts) return -1;
+                if (!aStarts && bStarts) return 1;
+                return a.name.localeCompare(b.name);
+            })
+            .slice(0, 6);
+
+        matches.forEach(match => {
+            const option = document.createElement("div");
+            option.textContent = match.name;
+            option.style.padding = "4px 8px";
+            option.style.cursor = "pointer";
+            option.addEventListener("mouseenter", () => option.style.background = "#f0f0f0");
+            option.addEventListener("mouseleave", () => option.style.background = "white");
+
+            // Update input AND call success immediately
+            option.addEventListener("mousedown", e => {
+                e.preventDefault(); // prevent input blur
+                input.value = match.name;
+                hiddenId.value = match.ingredientid;
+                suggestions.style.display = "none";
+                success(match.name); // fills the cell immediately
+            });
+
+            suggestions.appendChild(option);
+        });
+
+        const addOption = document.createElement("div");
+        addOption.textContent = "Add New Ingredient...";
+        addOption.style.padding = "4px 8px";
+        addOption.style.cursor = "pointer";
+        addOption.style.fontStyle = "italic";
+        addOption.addEventListener("mousedown", e => {
+            e.preventDefault();
+            hiddenId.value = -1;
+            suggestions.style.display = "none";
+            openModal();
+        });
+
+        suggestions.appendChild(addOption);
+
+        positionSuggestions();
+        suggestions.style.display = "block";
+    });
+
+    return input;
 }
 
 // Function to add a new category
