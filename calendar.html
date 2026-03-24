@@ -84,58 +84,44 @@ href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css">
 <!-- ========================= -->
 <!-- FOOD EDIT MODAL -->
 <!-- ========================= -->
-
 <div id="foodchangeMenuWindow" class="changeMenuWindow">
+  <div class="changeMenuWindow-content">
+    <span class="close">&times;</span>
+    <h2>Swap Food Items</h2>
+    <div class="editor-layout">
+      <div class="meal-items">
+        <h3>Current Items (<span id="editorTitle"></span>)</h3>
+        <div id="mealItemList"></div>
+        <button id="addItem">Add Item</button>
+      </div>
+      <div class="search-panel">
+        <h3>Find Replacement</h3>
+        <div class="search-row">
+          <input type="text" id="searchInput" placeholder="Search food...">
 
-<div class="changeMenuWindow-content">
-
-<span class="close">&times;</span>
-<h2>Swap Food Items</h2>
-
-<div class="editor-layout">
-
-<div class="meal-items">
-<h3>Current Items (<span id="editorTitle"></span>)</h3>
-<div id="mealItemList"></div>
-<button id="addItem">Add Item</button>
-</div>
-
-<div class="search-panel">
-
-<h3>Find Replacement</h3>
-
-<div class="search-row">
-
-<input type="text" id="searchInput" placeholder="Search food...">
-
-<select id="categoryFilter">
-<option value="all">All</option>  <!-- Changed from "All" to "all" -->
-<option value="breakfast">Breakfast</option>  <!-- Changed to lowercase -->
-<option value="lunch">Lunch</option>  <!-- Changed to lowercase -->
-<option value="dinner">Dinner</option>  <!-- Changed to lowercase -->
-<option value="dessert">Dessert</option>  <!-- Changed to lowercase -->
-<option value="side">Side</option>  <!-- Changed to lowercase -->
-<option value="drink">Drink</option>  <!-- Changed to lowercase -->
-</select>
-
-</div>
-
-<div class="search-select">
-
-<select id="foodSelect" size="5">  <!-- Added size to show multiple options -->
-<option value="">Select a recipe...</option>
-</select>
-
-<div id="searchResults"></div>
-
-</div>
-
-<button id="saveMenu">Save</button>
-<button id="cancelMenu" class="close-modal">Cancel</button>  <!-- Added cancel button -->
-
-</div>
-</div>
-</div>
+          <select id="categoryFilter">
+            <option value="all">All</option> 
+            <option value="breakfast">Breakfast</option>
+            <option value="lunch">Lunch</option>
+            <option value="dinner">Dinner</option>
+            <option value="dessert">Dessert</option>
+            <option value="side">Side</option>
+            <option value="drink">Drink</option>
+          </select>
+        </div>
+        <div class="search-select">
+          <select id="foodSelect">  <!-- Added size to show multiple options -->
+            <option value="">Select a recipe...</option>
+          </select>
+          
+          <div id="searchResults"></div>
+          
+        </div>
+        <button id="saveMenu">Save</button>
+        <button id="cancelMenu" class="close-modal">Cancel</button>  <!-- Added cancel button -->
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- ========================= -->

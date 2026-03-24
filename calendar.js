@@ -67,9 +67,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   initSupabase();
   initCalendar();
   initModalControls();
-  
-  await loadRecipes();
-  await populateFoodDropdown();
   await populateCalendar();
 
   const saveBtn = document.getElementById("saveMenu");
@@ -84,10 +81,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const categoryFilter = document.getElementById("categoryFilter");
   if (categoryFilter) {
-    categoryFilter.addEventListener("change", async () => {
+    categoryFilter.onchange = async () => {
       await populateFoodDropdown();
-    });
+
+      const searchText = document.getElementById("searchInput").value;
+      filterRecipes(searchText);
+    };
   }
+  document.getElementById("searchInput").addEventListener("input", function () {
+    filterRecipes(this.value);
+  });
   
   // Dropdown change event for swapping items
   const foodSelect = document.getElementById("foodSelect");
@@ -185,35 +188,20 @@ function initSupabase() {
 }
 
 // ===============================
-// LOAD RECIPES
-// ===============================
-
-window.allRecipes = [];
-
-async function loadRecipes() {
-  const { data, error } = await supabaseClient
-    .from("RECIPES")
-    .select('"RecipeID","Name","Category","BaseServings"')
-    .order("Name");
-  
-  if (error) return console.error(error);
-  window.allRecipes = data;
-}
-
-// ===============================
-// FOOD DROPDOWN
+// LOAD RECIPES FOOD DROPDOWN
 // ===============================
 
 async function populateFoodDropdown() {
   const { data, error } = await supabaseClient
     .from("RECIPES")
-    .select('"RecipeID","Name","Category","BaseServings"')
+    .select('"RecipeID","Name","Category"')
     .order("Name");
 
   if (error) {
     console.error("Error loading recipes:", error);
     return;
   }
+  window.allRecipes = data;
   
   const category = document.getElementById("categoryFilter").value.toLowerCase();
   const select = document.getElementById("foodSelect");
@@ -240,6 +228,35 @@ async function populateFoodDropdown() {
     opt.disabled = true;
     select.appendChild(opt);
   }
+}
+
+function filterRecipes(searchText) {
+    const select = document.getElementById("foodSelect");
+    select.innerHTML = '<option value="">Select a recipe...</option>';
+
+    const category = document.getElementById("categoryFilter").value.toLowerCase();
+
+    const filtered = allRecipes.filter(r => {
+        const matchesSearch = r.Name.toLowerCase().includes(searchText.toLowerCase());
+        const matchesCategory =
+            category === "all" || (r.Category || "").toLowerCase() === category;
+
+        return matchesSearch && matchesCategory;
+    });
+
+    filtered.forEach(r => {
+        const opt = document.createElement("option");
+        opt.value = r.RecipeID;
+        opt.textContent = r.Name;
+        select.appendChild(opt);
+    });
+
+    if (filtered.length === 0) {
+        const opt = document.createElement("option");
+        opt.textContent = "No results found";
+        opt.disabled = true;
+        select.appendChild(opt);
+    }
 }
 
 // ===============================

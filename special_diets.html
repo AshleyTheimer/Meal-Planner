@@ -42,39 +42,86 @@ td, th { border:1px solid #ccc; padding:6px; vertical-align:top; }
 </div>
 
 <table id="mealTable">
-<thead>
-<tr>
-<th>Diet</th>
-<th>Monday</th>
-<th>Tuesday</th>
-<th>Wednesday</th>
-<th>Thursday</th>
-<th>Friday</th>
-<th>Saturday</th>
-<th>Sunday</th>
-</tr>
-</thead>
-<tbody></tbody>
+    <thead>
+        <tr>
+            <th>Diet</th>
+            <th>Monday</th>
+            <th>Tuesday</th>
+            <th>Wednesday</th>
+            <th>Thursday</th>
+            <th>Friday</th>
+            <th>Saturday</th>
+            <th>Sunday</th>
+        </tr>
+    </thead>
+    <tbody></tbody>
 </table>
 
 <!-- Modal -->
+<!--
 <div id="foodchangeMenuWindow" class="changeMenuWindow">
-<div class="changeMenuWindow-content">
-    <span class="close">&times;</span>
-    <div class="meal-items">
-        <h3>Current Items (<span id="editorTitle"></span>)</h3>
-        <div id="mealItemList"></div>
-    </div>
-    <div class="search-panel">
-        <h3>Find Replacement / Add New</h3>
-        <input type="text" id="searchInput" placeholder="Search food...">
-        <select id="foodSelect"><option value="">Select a recipe...</option></select>
-        <div style="margin-top:10px;">
-            <button id="swapItem">Swap Selected</button>
-            <button id="addItem">Add Item</button>
+    <div class="changeMenuWindow-content">
+        <span class="close">&times;</span>
+        <div class="meal-items">
+            <h3>Current Items (<span id="editorTitle"></span>)</h3>
+            <div id="mealItemList"></div>
+        </div>
+        <div class="search-panel">
+            <h3>Find Replacement / Add New</h3>
+            <input type="text" id="searchInput" placeholder="Search food...">
+            <select id="foodSelect"><option value="">Select a recipe...</option></select>
+            <div style="margin-top:10px;">
+                <button id="swapItem">Swap Selected</button>
+                <button id="addItem">Add Item</button>
+            </div>
         </div>
     </div>
 </div>
+-->
+<!-- ========================= -->
+<!-- FOOD EDIT MODAL -->
+<!-- ========================= -->
+<div id="foodchangeMenuWindow" class="changeMenuWindow">
+    <div class="changeMenuWindow-content">
+        <span class="close">&times;</span>
+        <h2 id="swap-label">Swap Food Items</h2>
+        <div class="editor-layout">
+            <div class="meal-items">
+                <h3>Current Items</h3>
+                <div id="mealItemList"></div>
+                <!--<button id="addItem">Add Item</button>-->
+            </div>
+            <div class="search-panel">
+                <h3>Find Replacement</h3>
+                <div class="search-row">
+                    <input type="text" id="searchInput" placeholder="Search food...">
+
+                    <select id="categoryFilter">
+                        <option value="All">All</option> 
+                        <option value="Breakfast">Breakfast</option>
+                        <option value="Lunch">Lunch</option>
+                        <option value="Dinner">Dinner</option>
+                        <option value="Dessert">Dessert</option>
+                        <option value="Side">Side</option>
+                        <option value="Drink">Drink</option>
+                    </select>
+                </div>
+                <div class="search-select">
+                    <select id="foodSelect">
+                    <option value="">Select a recipe...</option>
+                    </select>
+
+                    <div id="searchResults"></div>
+                    <div style="margin-top:10px;">
+                        <button id="swapItem">Swap Selected</button>
+                        <button id="addItem">Add Item</button>
+                    </div>
+                </div>
+                <button id="saveMenu">Save</button>
+                <button id="cancelMenu" class="close-modal">Cancel</button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script type="module">
@@ -121,6 +168,29 @@ async function loadRecipes(category, dietType){
         select.appendChild(opt);
     });
     console.log(data)
+}
+    
+function filterRecipes(searchText) {
+    const select = document.getElementById("foodSelect");
+    select.innerHTML = '<option value="">Select a recipe...</option>';
+
+    const filtered = allRecipes.filter(r =>
+        r.name.toLowerCase().includes(searchText.toLowerCase())
+    );
+
+    filtered.forEach(r => {
+        const opt = document.createElement("option");
+        opt.value = r.recipeid;
+        opt.textContent = r.name;
+        select.appendChild(opt);
+    });
+
+    if (filtered.length === 0) {
+        const opt = document.createElement("option");
+        opt.textContent = "No results found";
+        opt.disabled = true;
+        select.appendChild(opt);
+    }
 }
 
 // -----------------------------
@@ -233,8 +303,21 @@ document.querySelector("#mealTable tbody").addEventListener("click", async e=>{
     await loadRecipes(mealCategory, dietType);
     
     modal.style.display="block";
-    document.getElementById("editorTitle").textContent="Section "+currentSectionId;
+    document.getElementById("swap-label").textContent = "Swap " + dietType + " " + mealCategory + " Food Items";
+    const categoryFilter = document.getElementById("categoryFilter");
+    categoryFilter.value = mealCategory;
+    if (categoryFilter) {
+        categoryFilter.onchange = async () => {
+        await loadRecipes(categoryFilter.value, dietType);
 
+        const searchText = document.getElementById("searchInput").value;
+        filterRecipes(searchText);
+    };
+    }
+    document.getElementById("searchInput").addEventListener("input", function () {
+        filterRecipes(this.value);
+    });
+    
     const list = document.getElementById("mealItemList");
     list.innerHTML="";
 
@@ -261,25 +344,25 @@ document.querySelector("#mealTable tbody").addEventListener("click", async e=>{
     });
 });
 
-// -----------------------------
-// Swap recipe
-// -----------------------------
-document.getElementById("swapItem").addEventListener("click", async ()=>{
-    const newRecipeId = document.getElementById("foodSelect").value;
-    if(!newRecipeId || !clickedRecipeId || !currentSectionId) return alert("Select a replacement!");
-
-    try{
-        await supabaseClient.from("SAVED_SECTIONS")
-            .delete().eq("DietSectionID", currentSectionId).eq("RecipeID", clickedRecipeId);
-
-        await supabaseClient.from("SAVED_SECTIONS")
-            .insert([{DietSectionID: currentSectionId, RecipeID: newRecipeId}]);
-
-        modal.style.display="none";
-        await loadMealTable();
-        alert("Recipe swapped!");
-    } catch(err){ console.error(err); alert("Error swapping"); }
-});
+//// -----------------------------
+//// Swap recipe
+//// -----------------------------
+//document.getElementById("swapItem").addEventListener("click", async ()=>{
+//    const newRecipeId = document.getElementById("foodSelect").value;
+//    if(!newRecipeId || !clickedRecipeId || !currentSectionId) return alert("Select a replacement!");
+//
+//    try{
+//        await supabaseClient.from("SAVED_SECTIONS")
+//            .delete().eq("DietSectionID", currentSectionId).eq("RecipeID", clickedRecipeId);
+//
+//        await supabaseClient.from("SAVED_SECTIONS")
+//            .insert([{DietSectionID: currentSectionId, RecipeID: newRecipeId}]);
+//
+//        modal.style.display="none";
+//        await loadMealTable();
+//        alert("Recipe swapped!");
+//    } catch(err){ console.error(err); alert("Error swapping"); }
+//});
 
 // -----------------------------
 // Add recipe
