@@ -371,6 +371,7 @@ async function saveAllChanges() {
             const processedItem = {
                 Name: item.Name ? item.Name.trim() : '',
                 category: item.category || 'Uncategorized',
+				location: item.location || 'Miscellaneous',
                 UnitType: item.UnitType || "Package",
                 NumUnits: Number(item.NumUnits) || 0,
                 NumInUnit: Number(item.NumInUnit) || 1,
@@ -644,11 +645,14 @@ async function addItemToCategory(category) {
     if (allIngredients.length === 0) {
         await loadIngredients();
     }
+	
+	const currentLocation = window.currentLocation === 'All' ? 'Miscellaneous' : window.currentLocation;
 
     // Add a new row with the category pre-filled and default values
     inventoryTable.addRow({
         Name: '',
         category: category,
+		location: currentLocation,
         UnitType: "Package",
         NumUnits: 0,
         NumInUnit: 1,
@@ -864,11 +868,13 @@ async function refreshInventory() {
 }
 
 // Add toolbar with Save button and Add Category button
+// Add toolbar with Save button, Add Category button, and Location Tabs
 function addInventoryToolbar() {
     if (document.querySelector('.inventory-toolbar')) {
         return;
     }
     
+    // --- Create the main toolbar (unchanged from your version) ---
     const toolbar = document.createElement('div');
     toolbar.className = 'inventory-toolbar';
     toolbar.style.marginBottom = '10px';
@@ -879,7 +885,7 @@ function addInventoryToolbar() {
     toolbar.style.gap = '10px';
     toolbar.style.flexWrap = 'wrap';
     toolbar.style.alignItems = 'center';
-    
+	
     toolbar.innerHTML = `
         <button id="save-inventory" class="btn btn-success" style="
             padding: 8px 16px; 
@@ -942,7 +948,40 @@ function addInventoryToolbar() {
         return;
     }
     
-    // Add event listeners
+    // --- Create the location tab bar ---
+    const locationBar = document.createElement('div');
+    locationBar.className = 'inventory-location-bar';
+    locationBar.style.marginBottom = '10px';
+    locationBar.style.padding = '5px';
+    locationBar.style.borderBottom = '1px solid #ddd';
+    locationBar.style.display = 'flex';
+    locationBar.style.gap = '10px';
+    
+    const locations = ['All', 'Stock', 'Bakers', 'Cooler', 'Freezer', 'Miscellaneous'];
+    locations.forEach(loc => {
+        const tab = document.createElement('button');
+        tab.textContent = loc;
+        tab.className = 'location-tab';
+        tab.style.padding = '8px 16px';
+        tab.style.cursor = 'pointer';
+        tab.style.backgroundColor = loc === 'All' ? '#007bff' : '#f0f0f0';
+        tab.style.color = loc === 'All' ? 'white' : '#333';
+        tab.style.border = 'none';
+        tab.style.borderRadius = '4px';
+        tab.style.transition = 'all 0.2s';
+        tab.addEventListener('click', () => switchLocation(loc, tab));
+        locationBar.appendChild(tab);
+    });
+    
+    // Insert location bar right after the toolbar (before the table)
+    if (tableContainer && tableContainer.parentNode) {
+        tableContainer.parentNode.insertBefore(locationBar, tableContainer);
+    }
+    
+    // Initialize current location (used by other functions)
+    window.currentLocation = 'All';
+    
+    // --- Attach event listeners for toolbar buttons (unchanged) ---
     const saveBtn = document.getElementById('save-inventory');
     if (saveBtn) {
         saveBtn.addEventListener('click', saveAllChanges);
@@ -1072,5 +1111,46 @@ window.addEventListener('beforeunload', function() {
         window.stopInventoryAutoRefresh();
     }
 });
+
+
+async function switchLocation(location, activeTabElement) {
+    if (!inventoryTable) return;
+    
+    // Check for unsaved changes before switching
+    if (hasUnsavedChanges || checkForUnsavedChanges()) {
+        const confirmSwitch = confirm('You have unsaved changes. Switch location and lose changes?');
+        if (!confirmSwitch) return;
+        // Optionally, you could save first, but that might be complex
+        // For simplicity, we'll discard unsaved changes.
+        clearUnsavedChanges();
+    }
+    
+    // Update active tab styling
+    document.querySelectorAll('.location-tab').forEach(tab => {
+        tab.style.backgroundColor = '#f0f0f0';
+        tab.style.color = '#333';
+    });
+    if (activeTabElement) {
+        activeTabElement.style.backgroundColor = '#007bff';
+        activeTabElement.style.color = 'white';
+    }
+    
+    window.currentLocation = location;
+    
+    // Fetch all data and filter
+    const allData = await window.fetchInventoryItems();
+    let filteredData = allData;
+    if (location !== 'All') {
+        filteredData = allData.filter(item => item.location === location);
+    }
+    
+    // Update table data
+    inventoryTable.setData(filteredData);
+    storeOriginalData(filteredData);
+    clearUnsavedChanges();
+    
+    // Re-attach group buttons (important because groups are re-rendered)
+    setTimeout(() => attachGroupButtonListeners(), 100);
+}
 
 console.log('inventory.js loaded');
