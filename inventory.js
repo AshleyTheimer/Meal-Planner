@@ -118,14 +118,6 @@ async function initInventoryTable() {
                     titleTooltip: "Quantity per surplus package"
                 },
                 { 
-                    title: "Unit Weight", 
-                    field: "UnitOz", 
-                    editor: "number", 
-                    validator: ["numeric", "min:0"],
-                    width: 100,
-                    titleTooltip: "Weight per unit (oz)"
-                },
-                { 
                     title: "Min Qty", 
                     field: "MinQty", 
                     editor: "number", 
@@ -204,9 +196,6 @@ async function initInventoryTable() {
                 if (rowData.QtyInPkgs === undefined || rowData.QtyInPkgs === '' || isNaN(rowData.QtyInPkgs)) {
                     row.update({ QtyInPkgs: 0 });
                 }
-                if (rowData.UnitOz === undefined || rowData.UnitOz === '' || isNaN(rowData.UnitOz)) {
-                    row.update({ UnitOz: 0 });
-                }
                 if (rowData.MinQty === undefined || rowData.MinQty === '' || isNaN(rowData.MinQty)) {
                     row.update({ MinQty: 0 });
                 }
@@ -269,7 +258,6 @@ function storeOriginalData(data) {
                 NumInUnit: Number(item.NumInUnit) || 0,
                 SurplusPkgs: Number(item.SurplusPkgs) || 0,
                 QtyInPkgs: Number(item.QtyInPkgs) || 0,
-                UnitOz: Number(item.UnitOz) || 0,
                 MinQty: Number(item.MinQty) || 0
             });
         }
@@ -301,7 +289,6 @@ function checkForUnsavedChanges() {
         const currentNumInUnit = Number(item.NumInUnit) || 0;
         const currentSurplusPkgs = Number(item.SurplusPkgs) || 0;
         const currentQtyInPkgs = Number(item.QtyInPkgs) || 0;
-        const currentUnitOz = Number(item.UnitOz) || 0;
         const currentMinQty = Number(item.MinQty) || 0;
         
         // Compare each field
@@ -312,7 +299,6 @@ function checkForUnsavedChanges() {
             original.NumInUnit !== currentNumInUnit ||
             original.SurplusPkgs !== currentSurplusPkgs ||
             original.QtyInPkgs !== currentQtyInPkgs ||
-            original.UnitOz !== currentUnitOz ||
             original.MinQty !== currentMinQty) {
             return true;
         }
@@ -397,7 +383,6 @@ async function saveAllChanges() {
                 NumInUnit: Number(item.NumInUnit) || 1,
                 SurplusPkgs: Number(item.SurplusPkgs) || 0,
                 QtyInPkgs: Number(item.QtyInPkgs) || 0,
-                UnitOz: Number(item.UnitOz) || 0,
                 MinQty: Number(item.MinQty) || 0
             };
             
