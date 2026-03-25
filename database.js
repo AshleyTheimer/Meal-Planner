@@ -711,6 +711,7 @@ window.fetchInventoryItems = async function() {
                 MinQty,
                 LastUpdate,
                 CatID,
+				Location,
                 INGREDIENTS (
                     IngredientID,
                     Name,
@@ -745,6 +746,7 @@ window.fetchInventoryItems = async function() {
             MinQty: item.MinQty || 0,
             IngredientID: item.IngredientID,
             CatID: item.CatID,
+			location: item.Location,
             LastUpdate: item.LastUpdate
         }));
 
@@ -846,6 +848,7 @@ window.addInventoryItem = async function(itemData) {
                 Unit: itemData.UnitType || 'Package',               // Measurement unit
                 MinQty: Number(itemData.MinQty) || 0,
                 CatID: catId,
+				Location: itemData.location || 'Miscellaneous', // default to Storage
                 LastUpdate: new Date().toISOString().split('T')[0]
             }])
             .select()
@@ -883,6 +886,7 @@ window.updateInventoryItem = async function(itemId, updates) {
         if (updates.UnitType !== undefined) updateData.Unit = updates.UnitType;  // Map UnitType to Unit
         if (updates.MinQty !== undefined) updateData.MinQty = Number(updates.MinQty);
         if (updates.NumInUnit !== undefined) updateData.NumInUnit = Number(updates.NumInUnit);
+        if (updates.location !== undefined) updateData.Location = updates.location; // ← Add this line
         
         // Always update LastUpdate
         updateData.LastUpdate = new Date().toISOString().split('T')[0];
