@@ -343,7 +343,6 @@ function updateSaveButtonState() {
     }
 }
 
-// Save all changes to database
 async function saveAllChanges() {
     if (!inventoryTable) {
         alert('Table not initialized');
@@ -359,22 +358,16 @@ async function saveAllChanges() {
     const changes = [];
     const errors = [];
     
-    // Show saving indicator
     showSavingIndicator(true);
     
     try {
-        // Track which items were added, updated, or deleted
         const currentIds = new Set();
-        
         for (const item of currentData) {
-            if (item.id) {
-                currentIds.add(item.id);
-            }
+            if (item.id) currentIds.add(item.id);
         }
         
-        // Process each item
+        // Process adds and updates (unchanged)
         for (const item of currentData) {
-            // Convert all numeric values to numbers
             const processedItem = {
                 Name: item.Name ? item.Name.trim() : '',
                 category: item.category || 'Uncategorized',
@@ -386,22 +379,15 @@ async function saveAllChanges() {
                 MinQty: Number(item.MinQty) || 0
             };
             
-            // Check if this is a new item (no id)
             if (!item.id || item.id === undefined || item.id === null) {
-                // New item - add to database
                 console.log('Adding new item:', processedItem.Name);
-                
-                // Validate required fields
                 if (!processedItem.Name) {
                     errors.push(`✗ Cannot add item: Name is required`);
                     continue;
                 }
-                
                 const result = await window.addInventoryItem(processedItem);
-                
                 if (result.success) {
                     changes.push(`✓ Added "${processedItem.Name}"`);
-                    // Update the row with the new ID - find the row by its position
                     const rows = inventoryTable.getRows();
                     for (let i = 0; i < rows.length; i++) {
                         const rowData = rows[i].getData();
@@ -415,11 +401,8 @@ async function saveAllChanges() {
                     errors.push(`✗ Failed to add "${processedItem.Name}": ${result.error}`);
                 }
             } else {
-                // Existing item - check for changes
                 const original = originalData.get(item.id);
-                
                 if (original) {
-                    // Check if anything changed
                     const hasChanges = (original.Name !== processedItem.Name ||
                         original.category !== processedItem.category ||
                         original.UnitType !== processedItem.UnitType ||
@@ -431,10 +414,8 @@ async function saveAllChanges() {
                         original.MinQty !== processedItem.MinQty);
                     
                     if (hasChanges) {
-                        // Update existing item
                         console.log('Updating item:', processedItem.Name);
                         const result = await window.updateInventoryItem(item.id, processedItem);
-                        
                         if (result.success) {
                             changes.push(`✓ Updated "${processedItem.Name}"`);
                         } else {
@@ -445,13 +426,11 @@ async function saveAllChanges() {
             }
         }
         
-        // Check for deleted items (in original but not in current)
+        // Process deletions
         for (const [id, original] of originalData) {
             if (!currentIds.has(id)) {
-                // Item was deleted
                 console.log('Deleting item:', original.Name);
                 const result = await window.deleteInventoryItem(id);
-                
                 if (result.success) {
                     changes.push(`✓ Deleted "${original.Name}"`);
                 } else {
@@ -460,26 +439,24 @@ async function saveAllChanges() {
             }
         }
         
+        // --- Always check for empty categories after all changes ---
+        const removalResult = await window.removeEmptyCategories();
+        if (removalResult.success && removalResult.removedCount > 0) {
+            changes.push(`✓ Removed ${removalResult.removedCount} empty categor${removalResult.removedCount === 1 ? 'y' : 'ies'}`);
+        } else if (!removalResult.success) {
+            errors.push(`✗ Failed to remove empty categories: ${removalResult.error}`);
+        }
+        
         // Show results
         showSaveResults(changes, errors);
         
-        // If no errors, clear unsaved changes flag and refresh data
-        if (errors.length === 0) {
-            // Refresh data to get latest from database
-            const refreshedData = await window.fetchInventoryItems();
-            if (inventoryTable && refreshedData) {
-                inventoryTable.setData(refreshedData);
-                storeOriginalData(refreshedData);
-                clearUnsavedChanges();
-            }
-        } else {
-            // If there were errors, refresh to show current state
-            const refreshedData = await window.fetchInventoryItems();
-            if (inventoryTable && refreshedData) {
-                inventoryTable.setData(refreshedData);
-                storeOriginalData(refreshedData);
-                clearUnsavedChanges();
-            }
+        // Refresh data
+        const refreshedData = await window.fetchInventoryItems();
+        if (inventoryTable && refreshedData) {
+            inventoryTable.setData(refreshedData);
+            storeOriginalData(refreshedData);
+            clearUnsavedChanges();
+            setTimeout(() => attachGroupButtonListeners(), 100);
         }
         
     } catch (error) {

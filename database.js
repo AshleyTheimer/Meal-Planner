@@ -1144,3 +1144,66 @@ window.importInventoryFromCSV = async function(file) {
     // Implementation for CSV import would go here
     console.log('CSV import not yet implemented');
 };
+
+/**
+ * Remove empty categories (categories with no inventory items)
+ * @returns {Promise<Object>} - Result with count of removed categories
+ */
+window.removeEmptyCategories = async function() {
+    if (!window.supabaseClient) {
+        console.error('Supabase client not initialized');
+        return { success: false, error: 'Database not connected', removedCount: 0 };
+    }
+    
+    try {
+        // Get all categories
+        const { data: categories, error: catError } = await window.supabaseClient
+            .from('INVENTORY_CATEGORIES')
+            .select('CatID, Name');
+        
+        if (catError) {
+            console.error('Error fetching categories:', catError);
+            return { success: false, error: catError.message, removedCount: 0 };
+        }
+        
+        // Get all CatIDs from inventory items
+        const { data: items, error: itemError } = await window.supabaseClient
+            .from('INVENTORY_ITEMS')
+            .select('CatID');
+        
+        if (itemError) {
+            console.error('Error fetching inventory items:', itemError);
+            return { success: false, error: itemError.message, removedCount: 0 };
+        }
+        
+        // Create a set of CatIDs that have items
+        const catIdsWithItems = new Set(items.map(item => item.CatID));
+        
+        // Find categories without any items
+        const emptyCategories = categories.filter(cat => !catIdsWithItems.has(cat.CatID));
+        
+        if (emptyCategories.length === 0) {
+            console.log('No empty categories found');
+            return { success: true, removedCount: 0 };
+        }
+        
+        // Delete empty categories
+        const categoryIds = emptyCategories.map(cat => cat.CatID);
+        const { error: deleteError } = await window.supabaseClient
+            .from('INVENTORY_CATEGORIES')
+            .delete()
+            .in('CatID', categoryIds);
+        
+        if (deleteError) {
+            console.error('Error deleting empty categories:', deleteError);
+            return { success: false, error: deleteError.message, removedCount: 0 };
+        }
+        
+        console.log(`Removed ${categoryIds.length} empty categories`);
+        return { success: true, removedCount: categoryIds.length };
+        
+    } catch (error) {
+        console.error('Error in removeEmptyCategories:', error);
+        return { success: false, error: error.message, removedCount: 0 };
+    }
+};
