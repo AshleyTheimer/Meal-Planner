@@ -1,4 +1,4 @@
-// inventory.js - Complete inventory management with correct Tabulator methods
+// inventory.js - Complete inventory management with dummy rows for empty categories
 
 // Global table variable
 let inventoryTable = null;
@@ -28,8 +28,18 @@ async function initInventoryTable() {
         console.log(`Loaded ${inventoryData.length} inventory items`);
         console.log('Sample data:', inventoryData[0]); // Debug: see what data looks like
         
-        // Store original data for change detection
-        storeOriginalData(inventoryData);
+        // Ensure current location is set (default to 'All')
+        window.currentLocation = window.currentLocation || 'All';
+        
+        // Filter by current location and add dummy rows
+        let filteredData = inventoryData;
+        if (window.currentLocation !== 'All') {
+            filteredData = inventoryData.filter(item => item.location === window.currentLocation);
+        }
+        const displayData = await getDataWithDummyRows(filteredData, window.currentLocation);
+        
+        // Store original data for change detection (only real items, not dummy)
+        storeOriginalData(displayData.filter(item => !item.isDummy));
         
         // Make sure the table container exists
         const tableContainer = document.querySelector('#example-table');
@@ -45,13 +55,14 @@ async function initInventoryTable() {
         
         // Create Table with custom group header
         inventoryTable = new Tabulator("#example-table", {
-            data: inventoryData,
+            data: displayData,
             layout: "fitColumns",
             groupBy: "category",
             groupHeader: function(value, count, data) {
+                const realCount = data.filter(row => !row.isDummy).length;
                 // Custom group header with Add Item button
                 return `<div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-                            <span style="font-weight: bold;">${value} (${count} items)</span>
+                            <span style="font-weight: bold;">${value} (${realCount} item${realCount !== 1 ? 's' : ''})</span>
                             <button class="add-item-in-group" data-category="${value}" style="
                                 padding: 4px 12px;
                                 background-color: #28a745;
@@ -217,6 +228,19 @@ async function initInventoryTable() {
             rowDeleted: function(row) {
                 // Mark that there are unsaved changes when a row is deleted
                 markAsUnsaved();
+            },
+            rowFormatter: function(row) {
+                const data = row.getData();
+                if (data.isDummy) {
+                    row.getElement().style.opacity = '0.5';
+                    row.getElement().style.backgroundColor = '#f9f9f9';
+                    row.getElement().style.fontStyle = 'italic';
+                    // Disable cell editing for dummy rows
+                    row.getCells().forEach(cell => {
+                        cell.getElement().style.backgroundColor = '#f9f9f9';
+                        cell.getElement().style.pointerEvents = 'none';
+                    });
+                }
             }
         });
         
@@ -248,8 +272,8 @@ function calculateTotalQuantity(item) {
 function storeOriginalData(data) {
     originalData.clear();
     data.forEach(item => {
-        // Only store items that have valid IDs
-        if (item.id) {
+        // Only store real items that have valid IDs
+        if (!item.isDummy && item.id) {
             originalData.set(item.id, {
                 Name: item.Name,
                 category: item.category,
@@ -258,7 +282,8 @@ function storeOriginalData(data) {
                 NumInUnit: Number(item.NumInUnit) || 0,
                 SurplusPkgs: Number(item.SurplusPkgs) || 0,
                 QtyInPkgs: Number(item.QtyInPkgs) || 0,
-                MinQty: Number(item.MinQty) || 0
+                MinQty: Number(item.MinQty) || 0,
+                location: item.location
             });
         }
     });
@@ -268,7 +293,7 @@ function storeOriginalData(data) {
 function checkForUnsavedChanges() {
     if (!inventoryTable) return false;
     
-    const currentData = inventoryTable.getData();
+    const currentData = inventoryTable.getData().filter(item => !item.isDummy);
     
     // Check if number of rows changed
     if (currentData.length !== originalData.size) {
@@ -318,9 +343,9 @@ function clearUnsavedChanges() {
     hasUnsavedChanges = false;
     updateSaveButtonState();
     
-    // Update stored original data to match current state
+    // Update stored original data to match current state (only real items)
     if (inventoryTable) {
-        const currentData = inventoryTable.getData();
+        const currentData = inventoryTable.getData().filter(item => !item.isDummy);
         storeOriginalData(currentData);
     }
 }
@@ -354,7 +379,8 @@ async function saveAllChanges() {
         return;
     }
     
-    const currentData = inventoryTable.getData();
+    const allCurrentData = inventoryTable.getData();
+    const currentData = allCurrentData.filter(item => !item.isDummy); // ignore dummy rows
     const changes = [];
     const errors = [];
     
@@ -366,12 +392,12 @@ async function saveAllChanges() {
             if (item.id) currentIds.add(item.id);
         }
         
-        // Process adds and updates (unchanged)
+        // Process adds and updates
         for (const item of currentData) {
             const processedItem = {
                 Name: item.Name ? item.Name.trim() : '',
                 category: item.category || 'Uncategorized',
-				location: item.location || 'Miscellaneous',
+                location: item.location || 'Miscellaneous',
                 UnitType: item.UnitType || "Package",
                 NumUnits: Number(item.NumUnits) || 0,
                 NumInUnit: Number(item.NumInUnit) || 1,
@@ -389,6 +415,7 @@ async function saveAllChanges() {
                 const result = await window.addInventoryItem(processedItem);
                 if (result.success) {
                     changes.push(`✓ Added "${processedItem.Name}"`);
+                    // Update the row with the new ID
                     const rows = inventoryTable.getRows();
                     for (let i = 0; i < rows.length; i++) {
                         const rowData = rows[i].getData();
@@ -411,7 +438,6 @@ async function saveAllChanges() {
                         original.NumInUnit !== processedItem.NumInUnit ||
                         original.SurplusPkgs !== processedItem.SurplusPkgs ||
                         original.QtyInPkgs !== processedItem.QtyInPkgs ||
-                        original.UnitOz !== processedItem.UnitOz ||
                         original.MinQty !== processedItem.MinQty);
                     
                     if (hasChanges) {
@@ -440,22 +466,20 @@ async function saveAllChanges() {
             }
         }
         
-        // --- Always check for empty categories after all changes ---
-        const removalResult = await window.removeEmptyCategories();
-        if (removalResult.success && removalResult.removedCount > 0) {
-            changes.push(`✓ Removed ${removalResult.removedCount} empty categor${removalResult.removedCount === 1 ? 'y' : 'ies'}`);
-        } else if (!removalResult.success) {
-            errors.push(`✗ Failed to remove empty categories: ${removalResult.error}`);
-        }
         
         // Show results
         showSaveResults(changes, errors);
         
-        // Refresh data
+        // Refresh data and reapply dummy rows
         const refreshedData = await window.fetchInventoryItems();
-        if (inventoryTable && refreshedData) {
-            inventoryTable.setData(refreshedData);
-            storeOriginalData(refreshedData);
+        let filteredData = refreshedData;
+        if (window.currentLocation !== 'All') {
+            filteredData = refreshedData.filter(item => item.location === window.currentLocation);
+        }
+        const displayData = await getDataWithDummyRows(filteredData, window.currentLocation);
+        if (inventoryTable) {
+            inventoryTable.setData(displayData);
+            storeOriginalData(displayData.filter(item => !item.isDummy));
             clearUnsavedChanges();
             setTimeout(() => attachGroupButtonListeners(), 100);
         }
@@ -627,7 +651,7 @@ let allIngredients = [];
 
 // Load ingredients from Supabase RPC
 async function loadIngredients() {
-    const { data, error } = await supabaseClient
+    const { data, error } = await window.supabaseClient
         .rpc('get_ingredients_not_in_inventory', {});
     if (error) {
         console.error('Error fetching ingredients:', error);
@@ -645,22 +669,32 @@ async function addItemToCategory(category) {
     if (allIngredients.length === 0) {
         await loadIngredients();
     }
-	
-	const currentLocation = window.currentLocation === 'All' ? 'Miscellaneous' : window.currentLocation;
+    
+    const currentLocation = window.currentLocation === 'All' ? 'Miscellaneous' : window.currentLocation;
 
-    // Add a new row with the category pre-filled and default values
+    // Remove dummy row for this category if it exists
+    const rows = inventoryTable.getRows();
+    for (let i = 0; i < rows.length; i++) {
+        const rowData = rows[i].getData();
+        if (rowData.isDummy && rowData.category === category && rowData.location === currentLocation) {
+            rows[i].delete();
+            break;
+        }
+    }
+    
+    // Add real row
     inventoryTable.addRow({
         Name: '',
         category: category,
-		location: currentLocation,
+        location: currentLocation,
         UnitType: "Package",
         NumUnits: 0,
         NumInUnit: 1,
         SurplusPkgs: 0,
         QtyInPkgs: 0,
-        UnitOz: 0,
         MinQty: 0,
-        id: null
+        id: null,
+        isDummy: false
     });
 
     markAsUnsaved();
@@ -786,6 +820,17 @@ function ingredientEditor(cell, onRendered, success, cancel) {
 async function addNewCategory() {
     const categoryName = prompt('Enter new category name:');
     if (!categoryName || categoryName.trim() === '') return;
+	
+	// Prompt for location – you can use a dropdown or a simple prompt
+    const locations = ['Stock', 'Bakers', 'Cooler', 'Freezer', 'Miscellaneous'];
+    let location = null;
+    const locInput = prompt(`Select location for "${categoryName}":\n${locations.join(', ')}`);
+    if (locInput && locations.includes(locInput)) {
+        location = locInput;
+    } else {
+        alert('Invalid location. Category will default to "Miscellaneous".');
+        location = 'Miscellaneous';
+    }
     
     const trimmedName = categoryName.trim();
     
@@ -815,7 +860,8 @@ async function addNewCategory() {
         
         alert(`Category "${trimmedName}" created successfully!`);
         
-        await refreshInventory();
+        // No refresh needed – the category is now in the database.
+        // The next step adds an item, which will use this category.
         
         const addItem = confirm(`Would you like to add an item to "${trimmedName}" category?`);
         if (addItem) {
@@ -854,12 +900,15 @@ async function refreshInventory() {
     try {
         const newData = await window.fetchInventoryItems();
         if (inventoryTable && newData) {
-            inventoryTable.setData(newData);
-            storeOriginalData(newData);
+            let filteredData = newData;
+            if (window.currentLocation !== 'All') {
+                filteredData = newData.filter(item => item.location === window.currentLocation);
+            }
+            const displayData = await getDataWithDummyRows(filteredData, window.currentLocation);
+            inventoryTable.setData(displayData);
+            storeOriginalData(displayData.filter(item => !item.isDummy));
             clearUnsavedChanges();
-            setTimeout(() => {
-                attachGroupButtonListeners();
-            }, 100);
+            setTimeout(() => attachGroupButtonListeners(), 100);
         }
     } catch (error) {
         console.error('Error refreshing inventory:', error);
@@ -867,14 +916,13 @@ async function refreshInventory() {
     }
 }
 
-// Add toolbar with Save button and Add Category button
 // Add toolbar with Save button, Add Category button, and Location Tabs
 function addInventoryToolbar() {
     if (document.querySelector('.inventory-toolbar')) {
         return;
     }
     
-    // --- Create the main toolbar (unchanged from your version) ---
+    // --- Create the main toolbar ---
     const toolbar = document.createElement('div');
     toolbar.className = 'inventory-toolbar';
     toolbar.style.marginBottom = '10px';
@@ -885,7 +933,7 @@ function addInventoryToolbar() {
     toolbar.style.gap = '10px';
     toolbar.style.flexWrap = 'wrap';
     toolbar.style.alignItems = 'center';
-	
+    
     toolbar.innerHTML = `
         <button id="save-inventory" class="btn btn-success" style="
             padding: 8px 16px; 
@@ -981,7 +1029,7 @@ function addInventoryToolbar() {
     // Initialize current location (used by other functions)
     window.currentLocation = 'All';
     
-    // --- Attach event listeners for toolbar buttons (unchanged) ---
+    // --- Attach event listeners for toolbar buttons ---
     const saveBtn = document.getElementById('save-inventory');
     if (saveBtn) {
         saveBtn.addEventListener('click', saveAllChanges);
@@ -1097,22 +1145,7 @@ function updateLastUpdated() {
     }
 }
 
-// Initialize when DOM is loaded
-document.addEventListener('DOMContentLoaded', function() {
-    console.log('DOM loaded, initializing inventory table...');
-    setTimeout(() => {
-        initInventoryTable();
-    }, 100);
-});
-
-// Clean up when page is unloaded
-window.addEventListener('beforeunload', function() {
-    if (window.stopInventoryAutoRefresh) {
-        window.stopInventoryAutoRefresh();
-    }
-});
-
-
+// Switch location tab
 async function switchLocation(location, activeTabElement) {
     if (!inventoryTable) return;
     
@@ -1120,8 +1153,6 @@ async function switchLocation(location, activeTabElement) {
     if (hasUnsavedChanges || checkForUnsavedChanges()) {
         const confirmSwitch = confirm('You have unsaved changes. Switch location and lose changes?');
         if (!confirmSwitch) return;
-        // Optionally, you could save first, but that might be complex
-        // For simplicity, we'll discard unsaved changes.
         clearUnsavedChanges();
     }
     
@@ -1144,13 +1175,95 @@ async function switchLocation(location, activeTabElement) {
         filteredData = allData.filter(item => item.location === location);
     }
     
+    // Add dummy rows for empty categories
+    const displayData = await getDataWithDummyRows(filteredData, location);
+    
     // Update table data
-    inventoryTable.setData(filteredData);
-    storeOriginalData(filteredData);
+    inventoryTable.setData(displayData);
+    storeOriginalData(displayData.filter(item => !item.isDummy));
     clearUnsavedChanges();
     
-    // Re-attach group buttons (important because groups are re-rendered)
+    // Re-attach group buttons
     setTimeout(() => attachGroupButtonListeners(), 100);
+}
+
+async function getDataWithDummyRows(realItems, location) {
+    // If Supabase is not ready, return real items only
+    if (!window.supabaseClient) {
+        console.warn('Supabase client not ready, skipping dummy rows');
+        return realItems;
+    }
+	
+	// If we're in 'All' tab, don't show dummy rows
+    if (currentLocation === 'All') {
+        return realItems;
+    }
+
+    try {
+        const { data: categories, error } = await window.supabaseClient
+            .from('INVENTORY_CATEGORIES')
+            .select('Name')
+            .order('Name');
+
+        if (error) {
+            console.error('Error fetching categories:', error);
+            return realItems;
+        }
+
+        const categoriesWithItems = new Set();
+        realItems.forEach(item => {
+            if (item.category && item.location === currentLocation) {
+                categoriesWithItems.add(item.category);
+            }
+        });
+
+
+        const dummyRows = [];
+        categories.forEach(cat => {
+			
+			// Only include empty categories whose default location matches current location
+            if (!categoriesWithItems.has(cat.Name) && cat.DefaultLocation === currentLocation) {
+                dummyRows.push({
+                    id: null,
+                    isDummy: true,
+                    Name: `[Empty] - Click "Add Item" to add items to ${cat.Name}`,
+                    category: cat.Name,
+                    location: location,
+                    UnitType: '',
+                    NumUnits: 0,
+                    NumInUnit: 0,
+                    SurplusPkgs: 0,
+                    QtyInPkgs: 0,
+                    MinQty: 0,
+                    editable: false
+                });
+            }
+        });
+
+        return [...realItems, ...dummyRows];
+    } catch (err) {
+        console.error('Error in getDataWithDummyRows:', err);
+        return realItems;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initInventoryTable();
+});
+
+// Auto-initialize when page is ready
+function autoInit() {
+    if (document.getElementById('example-table')) {
+        initInventoryTable();
+    } else {
+        console.warn('Table container #example-table not found in DOM.');
+    }
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', autoInit);
+} else {
+    autoInit();
 }
 
 console.log('inventory.js loaded');
