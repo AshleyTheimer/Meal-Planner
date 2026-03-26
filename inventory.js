@@ -97,28 +97,28 @@ async function initInventoryTable() {
                     }
                 },
                 { 
-                    title: "Quantity", 
+                    title: "Full Containers", 
                     field: "NumUnits", 
                     editor: "number", 
                     validator: ["required", "numeric", "min:0"],
-                    width: 100,
-                    titleTooltip: "Number of units"
+                    width: 140,
+                    titleTooltip: "Number of full containers/boxes that contain packages of ingredients"
                 },
                 { 
-                    title: "# in Unit", 
+                    title: "#Pkgs in Container", 
                     field: "NumInUnit", 
                     editor: "number", 
                     validator: ["numeric", "min:0"],
-                    width: 100,
-                    titleTooltip: "Number of items per unit (e.g., 24 cans per case)"
+                    width: 165,
+                    titleTooltip: "Number of packages in a container (e.g., 24 cans per case)"
                 },
                 { 
                     title: "Surplus Pkgs", 
                     field: "SurplusPkgs", 
                     editor: "number", 
                     validator: ["numeric", "min:0"],
-                    width: 110,
-                    titleTooltip: "Extra packages beyond full units"
+                    width: 130,
+                    titleTooltip: "Extra packages beyond full containers"
                 },
                 { 
                     title: "Qty in Pkg", 
@@ -126,7 +126,7 @@ async function initInventoryTable() {
                     editor: "number", 
                     validator: ["numeric", "min:0"],
                     width: 110,
-                    titleTooltip: "Quantity per surplus package"
+                    titleTooltip: "Amount of food item contained in a package"
                 },
                 { 
                     title: "Min Qty", 
@@ -147,6 +147,7 @@ async function initInventoryTable() {
                     },
                     width: 120,
                     hozAlign: "center",
+                    titleTooltip: "Total amount of food item in storage",
                     cellStyle: function(cell) {
                         const row = cell.getRow().getData();
                         const total = calculateTotalQuantity(row);
@@ -172,7 +173,7 @@ async function initInventoryTable() {
                                     font-size: 11px;
                                 ">Delete</button>`;
                     },
-                    width: 80,
+                    width: 100,
                     hozAlign: "center",
                     cellClick: function(e, cell) {
                         if (e.target.classList.contains('delete-row-btn')) {
@@ -263,9 +264,12 @@ async function initInventoryTable() {
 
 // Calculate total quantity
 function calculateTotalQuantity(item) {
-    const mainStock = (Number(item.NumUnits) || 0) * (Number(item.NumInUnit) || 0);
-    const surplusStock = (Number(item.SurplusPkgs) || 0) * (Number(item.QtyInPkgs) || 0);
-    return mainStock + surplusStock;
+    console.log("QtyInPkgs: ", (Number(item.QtyInPkgs) || 0));
+    console.log("FullContainers: ", (Number(item.NumUnits) || 0));
+    console.log("PkgsInContainer: ", (Number(item.NumInUnit) || 0));
+    console.log("SurplusPkgs: ", (Number(item.SurplusPkgs) || 0));
+    console.log("here: ", (Number(item.QtyInPkgs) || 0) * ((Number(item.NumUnits) || 0) * (Number(item.PkgsInContainer) || 0) + (Number(item.SurplusPkgs) || 0)));
+    return (Number(item.QtyInPkgs) || 0) * ((Number(item.NumUnits) || 0) * (Number(item.NumInUnit) || 0) + (Number(item.SurplusPkgs) || 0));
 }
 
 // Store original data for change detection
@@ -687,8 +691,8 @@ async function addItemToCategory(category) {
         Name: '',
         category: category,
         location: currentLocation,
-        UnitType: "Package",
-        NumUnits: 0,
+        UnitType: "oz",
+        FullContainers: 0,
         NumInUnit: 1,
         SurplusPkgs: 0,
         QtyInPkgs: 0,
@@ -815,6 +819,7 @@ function ingredientEditor(cell, onRendered, success, cancel) {
 
     return input;
 }
+
 
 // Function to add a new category
 async function addNewCategory() {
