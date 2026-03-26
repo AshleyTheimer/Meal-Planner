@@ -1,21 +1,6 @@
 // inventory.js - Complete inventory management with dummy rows for empty categories
 
-
-/* document.addEventListener("DOMContentLoaded", function () {
-    setupIngredientFormHandler();
-}); */
-
-
-
 const form = document.getElementById("ingredientForm");
-
-/* if (form) {
-    form.addEventListener("submit", async function(e) {
-        e.preventDefault();
-
-        // existing submit logic here
-    });
-} */
 
 
 // Global table variable
@@ -836,13 +821,6 @@ function ingredientEditor(cell, onRendered, success, cancel) {
 			
 			openModal();
 		});
-		
-        /*addOption.addEventListener("mousedown", e => {
-            e.preventDefault();
-            hiddenId.value = -1;
-            suggestions.style.display = "none";
-            openModal();
-        }); */
 
         suggestions.appendChild(addOption);
 
@@ -1167,12 +1145,6 @@ function showModal(title, content) {
     currentModal = modal;
 }
 
-/* function closeModal() {
-    if (currentModal) {
-        currentModal.remove();
-        currentModal = null;
-    }
-} */
 
 function updateLastUpdated() {
     const now = new Date();
