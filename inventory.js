@@ -1,5 +1,23 @@
 // inventory.js - Complete inventory management with dummy rows for empty categories
 
+
+/* document.addEventListener("DOMContentLoaded", function () {
+    setupIngredientFormHandler();
+}); */
+
+
+
+const form = document.getElementById("ingredientForm");
+
+/* if (form) {
+    form.addEventListener("submit", async function(e) {
+        e.preventDefault();
+
+        // existing submit logic here
+    });
+} */
+
+
 // Global table variable
 let inventoryTable = null;
 let hasUnsavedChanges = false;
@@ -659,6 +677,8 @@ async function loadIngredients() {
     }
     allIngredients = data; // store globally
     console.log('Ingredients not in inventory:', data);
+	
+	setupIngredientFormHandler(allIngredients);
 }
 
 // Function to add a new item to a specific category
@@ -800,12 +820,29 @@ function ingredientEditor(cell, onRendered, success, cancel) {
         addOption.style.padding = "4px 8px";
         addOption.style.cursor = "pointer";
         addOption.style.fontStyle = "italic";
-        addOption.addEventListener("mousedown", e => {
+		
+		addOption.addEventListener("mousedown", e => {
+			e.preventDefault();
+
+			console.log("Add New Ingredient clicked");
+
+			hiddenId.value = -1;
+			suggestions.style.display = "none";
+
+			openModal();
+
+			// REQUIRED for Tabulator to behave correctly
+			success("");
+			
+			openModal();
+		});
+		
+        /*addOption.addEventListener("mousedown", e => {
             e.preventDefault();
             hiddenId.value = -1;
             suggestions.style.display = "none";
             openModal();
-        });
+        }); */
 
         suggestions.appendChild(addOption);
 
@@ -1130,12 +1167,12 @@ function showModal(title, content) {
     currentModal = modal;
 }
 
-function closeModal() {
+/* function closeModal() {
     if (currentModal) {
         currentModal.remove();
         currentModal = null;
     }
-}
+} */
 
 function updateLastUpdated() {
     const now = new Date();
