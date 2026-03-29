@@ -7,6 +7,7 @@ const form = document.getElementById("ingredientForm");
 let inventoryTable = null;
 let hasUnsavedChanges = false;
 let originalData = new Map(); // Store original data for comparison
+let categoriesToDelete = new Set();
 
 // Available units for dropdown
 const AVAILABLE_UNITS = [
@@ -62,22 +63,33 @@ async function initInventoryTable() {
             layout: "fitColumns",
             groupBy: "category",
             groupHeader: function(value, count, data) {
-                const realCount = data.filter(row => !row.isDummy).length;
-                // Custom group header with Add Item button
-                return `<div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-                            <span style="font-weight: bold;">${value} (${realCount} item${realCount !== 1 ? 's' : ''})</span>
-                            <button class="add-item-in-group" data-category="${value}" style="
-                                padding: 4px 12px;
-                                background-color: #28a745;
-                                color: white;
-                                border: none;
-                                border-radius: 4px;
-                                cursor: pointer;
-                                font-size: 12px;
-                                margin-right: 10px;
-                            ">+ Add Item</button>
-                        </div>`;
-            },
+			const realCount = data.filter(row => !row.isDummy).length;
+			return `<div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+						<span style="font-weight: bold;">${value} (${realCount} item${realCount !== 1 ? 's' : ''})</span>
+						<div style="display: flex; gap: 8px;">
+							<button class="add-item-in-group" data-category="${value}" style="
+								padding: 4px 12px;
+								background-color: #28a745;
+								color: white;
+								border: none;
+								border-radius: 4px;
+								cursor: pointer;
+								font-size: 12px;
+							">+ Add Item</button>
+							
+							<button class="delete-category-btn" data-category="${value}" style="
+								padding: 4px 12px;
+								background-color: #dc3545;
+								color: white;
+								border: none;
+								border-radius: 4px;
+								cursor: pointer;
+								font-size: 12px;
+								margin-right: 10px;
+							">Delete Category</button>
+						</div>
+					</div>`;
+		},
             pagination: "local",
             paginationSize: 20,
             movableColumns: true,
@@ -472,6 +484,24 @@ async function saveAllChanges() {
                 }
             }
         }
+		
+		// Process category deletions
+		for (const catName of categoriesToDelete) {
+			console.log('Deleting category from database:', catName);
+			
+			// Call your Supabase function
+			const { error } = await window.supabaseClient
+				.rpc('delete_category_if_empty', { cat_name: catName });
+
+			if (!error) {
+				changes.push(`✓ Removed category "${catName}"`);
+			} else {
+				errors.push(`✗ Failed to remove category "${catName}": ${error.message}`);
+			}
+		}
+		
+		// Clear the tracking set after saving
+		categoriesToDelete.clear();
         
         
         // Show results
@@ -905,10 +935,21 @@ async function addNewCategory() {
 
 // Function to attach event listeners to group buttons
 function attachGroupButtonListeners() {
-    const addButtons = document.querySelectorAll('.add-item-in-group');
-    addButtons.forEach(button => {
-        button.removeEventListener('click', handleGroupButtonClick);
-        button.addEventListener('click', handleGroupButtonClick);
+    // Existing Add Item Listeners
+    document.querySelectorAll('.add-item-in-group').forEach(btn => {
+        btn.onclick = (e) => {
+            e.stopPropagation();
+            addItemToCategory(btn.getAttribute('data-category'));
+        };
+    });
+
+    // New Delete Category Listeners
+    document.querySelectorAll('.delete-category-btn').forEach(btn => {
+        btn.onclick = (e) => {
+            e.stopPropagation();
+            const category = btn.getAttribute('data-category');
+            deleteCategoryWithConfirm(category);
+        };
     });
 }
 
@@ -1324,6 +1365,26 @@ function closeModal() {
     if (currentModal) {
         currentModal.remove();
         currentModal = null;
+    }
+}
+
+async function deleteCategoryWithConfirm(category) {
+    const rows = inventoryTable.getRows().filter(row => row.getData().category === category);
+    const realItems = rows.filter(row => !row.getData().isDummy);
+
+    const message = realItems.length > 0 
+        ? `Are you sure? This will delete the category "${category}" and all ${realItems.length} items inside it.`
+        : `Delete the empty category "${category}"?`;
+
+    if (confirm(message)) {
+        // 1. Add to our "pending deletion" list
+        categoriesToDelete.add(category);
+        
+        // 2. Remove rows from the UI
+        rows.forEach(row => row.delete());
+        
+        markAsUnsaved();
+        setTimeout(() => attachGroupButtonListeners(), 100);
     }
 }
 
