@@ -874,21 +874,34 @@ async function addNewCategory() {
             return;
         }
         
-        alert(`Category "${trimmedName}" created successfully!`);
-        
-        // No refresh needed – the category is now in the database.
-        // The next step adds an item, which will use this category.
-        
-        const addItem = confirm(`Would you like to add an item to "${trimmedName}" category?`);
-        if (addItem) {
-            addItemToCategory(trimmedName);
-        }
-        
-    } catch (error) {
-        console.error('Error in addNewCategory:', error);
-        alert('Failed to create category: ' + error.message);
-    }
-}
+        alert(`Category "${trimmedName}" created in ${location}!`);
+
+		// ✅ Handle unsaved changes BEFORE refresh
+		if (hasUnsavedChanges || checkForUnsavedChanges()) {
+			const choice = confirm(
+				"You have unsaved changes.\n\nPress OK to save and refresh.\nPress Cancel to refresh without saving."
+			);
+
+			if (choice) {
+				await saveAllChanges();
+			}
+			// If cancel → continue without saving
+		}
+
+		// ✅ Refresh table so dummy row disappears immediately
+		await refreshInventory();
+
+		// Ask to add item AFTER refresh
+		const addItem = confirm(`Would you like to add an item to "${trimmedName}"?`);
+		if (addItem) {
+			addItemToCategory(trimmedName);
+		}
+				
+			} catch (error) {
+				console.error('Error in addNewCategory:', error);
+				alert('Failed to create category: ' + error.message);
+			}
+		}
 
 // Function to attach event listeners to group buttons
 function attachGroupButtonListeners() {
@@ -897,6 +910,23 @@ function attachGroupButtonListeners() {
         button.removeEventListener('click', handleGroupButtonClick);
         button.addEventListener('click', handleGroupButtonClick);
     });
+}
+
+function updateAddCategoryButtonState(location) {
+    const btn = document.getElementById('add-category');
+    if (!btn) return;
+
+    if (location === 'All') {
+        btn.disabled = true;
+        btn.style.backgroundColor = '#ccc';
+        btn.style.cursor = 'not-allowed';
+        btn.title = 'Select a specific location to add a category';
+    } else {
+        btn.disabled = false;
+        btn.style.backgroundColor = '#007bff';
+        btn.style.cursor = 'pointer';
+        btn.title = 'Add a new category';
+    }
 }
 
 // Handler for group button clicks
@@ -1044,6 +1074,12 @@ function addInventoryToolbar() {
     
     // Initialize current location (used by other functions)
     window.currentLocation = 'All';
+	
+	// After setting default location
+	window.currentLocation = 'All';
+
+	// Add this line
+	updateAddCategoryButtonState('All');
     
     // --- Attach event listeners for toolbar buttons ---
     const saveBtn = document.getElementById('save-inventory');
@@ -1195,6 +1231,11 @@ async function switchLocation(location, activeTabElement) {
     
     // Re-attach group buttons
     setTimeout(() => attachGroupButtonListeners(), 100);
+	
+	window.currentLocation = location;
+
+// Add this right after
+updateAddCategoryButtonState(location);
 }
 
 async function getDataWithDummyRows(realItems, location) {
