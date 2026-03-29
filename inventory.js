@@ -841,16 +841,9 @@ async function addNewCategory() {
     const categoryName = prompt('Enter new category name:');
     if (!categoryName || categoryName.trim() === '') return;
 	
-	// Prompt for location – you can use a dropdown or a simple prompt
-    const locations = ['Stock', 'Bakers', 'Cooler', 'Freezer', 'Miscellaneous'];
-    let location = null;
-    const locInput = prompt(`Select location for "${categoryName}":\n${locations.join(', ')}`);
-    if (locInput && locations.includes(locInput)) {
-        location = locInput;
-    } else {
-        alert('Invalid location. Category will default to "Miscellaneous".');
-        location = 'Miscellaneous';
-    }
+	const location = window.currentLocation === 'All' 
+    ? 'Miscellaneous' 
+    : window.currentLocation;
     
     const trimmedName = categoryName.trim();
     
@@ -868,7 +861,10 @@ async function addNewCategory() {
         
         const { data: newCategory, error } = await window.supabaseClient
             .from('INVENTORY_CATEGORIES')
-            .insert([{ Name: trimmedName }])
+            .insert([{ 
+				Name: trimmedName,
+				DefaultLocation: location
+			}])
             .select()
             .single();
         
@@ -1278,6 +1274,13 @@ if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', autoInit);
 } else {
     autoInit();
+}
+
+function closeModal() {
+    if (currentModal) {
+        currentModal.remove();
+        currentModal = null;
+    }
 }
 
 console.log('inventory.js loaded');
