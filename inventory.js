@@ -1198,21 +1198,20 @@ async function switchLocation(location, activeTabElement) {
 }
 
 async function getDataWithDummyRows(realItems, location) {
-    // If Supabase is not ready, return real items only
     if (!window.supabaseClient) {
         console.warn('Supabase client not ready, skipping dummy rows');
         return realItems;
     }
-	
-	// If we're in 'All' tab, don't show dummy rows
-    if (currentLocation === 'All') {
+
+    // ❗ FIX: use the function param, not global
+    if (location === 'All') {
         return realItems;
     }
 
     try {
         const { data: categories, error } = await window.supabaseClient
             .from('INVENTORY_CATEGORIES')
-            .select('Name')
+            .select('Name, DefaultLocation')
             .order('Name');
 
         if (error) {
@@ -1221,18 +1220,21 @@ async function getDataWithDummyRows(realItems, location) {
         }
 
         const categoriesWithItems = new Set();
+
         realItems.forEach(item => {
-            if (item.category && item.location === currentLocation) {
+            if (item.category && item.location === location) {
                 categoriesWithItems.add(item.category);
             }
         });
 
-
         const dummyRows = [];
+
         categories.forEach(cat => {
-			
-			// Only include empty categories whose default location matches current location
-            if (!categoriesWithItems.has(cat.Name) && cat.DefaultLocation === currentLocation) {
+            // ✅ FIX: only match categories for THIS location
+            if (
+                cat.DefaultLocation === location &&
+                !categoriesWithItems.has(cat.Name)
+            ) {
                 dummyRows.push({
                     id: null,
                     isDummy: true,
@@ -1251,6 +1253,7 @@ async function getDataWithDummyRows(realItems, location) {
         });
 
         return [...realItems, ...dummyRows];
+
     } catch (err) {
         console.error('Error in getDataWithDummyRows:', err);
         return realItems;

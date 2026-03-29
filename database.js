@@ -721,9 +721,10 @@ window.fetchInventoryItems = async function() {
                     Protein
                 ),
                 INVENTORY_CATEGORIES (
-                    CatID,
-                    Name
-                )
+					CatID,
+					Name,
+					DefaultLocation
+				)
             `)
             .order('ItemID');
 
