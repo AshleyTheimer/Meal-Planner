@@ -117,7 +117,7 @@ async function initInventoryTable() {
                     editor: "number", 
                     validator: ["required", "numeric", "min:0"],
                     width: 140,
-                    titleTooltip: "Number of full containers/boxes that contain packages of ingredients"
+                    headerTooltip: "Number of full containers/boxes that contain packages of ingredients"
                 },
                 { 
                     title: "#Pkgs in Container", 
@@ -125,7 +125,7 @@ async function initInventoryTable() {
                     editor: "number", 
                     validator: ["numeric", "min:0"],
                     width: 165,
-                    titleTooltip: "Number of packages in a container (e.g., 24 cans per case)"
+                    headerTooltip: "Number of packages in a container (e.g., 24 cans per case)"
                 },
                 { 
                     title: "Surplus Pkgs", 
@@ -133,7 +133,7 @@ async function initInventoryTable() {
                     editor: "number", 
                     validator: ["numeric", "min:0"],
                     width: 130,
-                    titleTooltip: "Extra packages beyond full containers"
+                    headerTooltip: "Extra packages beyond full containers"
                 },
                 { 
                     title: "Qty in Pkg", 
@@ -141,7 +141,7 @@ async function initInventoryTable() {
                     editor: "number", 
                     validator: ["numeric", "min:0"],
                     width: 110,
-                    titleTooltip: "Amount of food item contained in a package"
+                    headerTooltip: "Amount of food item contained in a package"
                 },
                 { 
                     title: "Min Qty", 
@@ -149,7 +149,7 @@ async function initInventoryTable() {
                     editor: "number", 
                     validator: ["numeric", "min:0"],
                     width: 100,
-                    titleTooltip: "Minimum quantity before reorder"
+                    headerTooltip: "Minimum quantity before reorder"
                 },
                 { 
                     title: "Total Qty", 
@@ -162,7 +162,7 @@ async function initInventoryTable() {
                     },
                     width: 120,
                     hozAlign: "center",
-                    titleTooltip: "Total amount of food item in storage",
+                    headerTooltip: "Total amount of food item in storage",
                     cellStyle: function(cell) {
                         const row = cell.getRow().getData();
                         const total = calculateTotalQuantity(row);
