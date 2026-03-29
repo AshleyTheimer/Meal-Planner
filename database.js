@@ -810,32 +810,32 @@ window.addInventoryItem = async function(itemData) {
             }
         }
         
-        // Get category ID
-        let catId = itemData.CatID;
-        if (!catId && itemData.category) {
-            const { data: category } = await window.supabaseClient
-                .from('INVENTORY_CATEGORIES')
-                .select('CatID')
-                .eq('Name', itemData.category)
-                .single();
-            
-            if (category) {
-                catId = category.CatID;
-            } else {
-                // Create new category
-                const { data: newCategory, error: catError } = await window.supabaseClient
-                    .from('INVENTORY_CATEGORIES')
-                    .insert([{ Name: itemData.category }])
-                    .select()
-                    .single();
-                
-                if (catError) {
-                    console.error('Error creating category:', catError);
-                    return { success: false, error: catError.message };
-                }
-                catId = newCategory.CatID;
-            }
-        }
+        // Get category ID based on Name AND Location
+		let catId = itemData.CatID;
+		if (!catId && itemData.category) {
+			const { data: category } = await window.supabaseClient
+				.from('INVENTORY_CATEGORIES')
+				.select('CatID')
+				.eq('Name', itemData.category)
+				.eq('DefaultLocation', itemData.location) // Match the location too!
+				.single();
+			
+			if (category) {
+				catId = category.CatID;
+			} else {
+				// Create new category tied to this specific location
+				const { data: newCategory, error: catError } = await window.supabaseClient
+					.from('INVENTORY_CATEGORIES')
+					.insert([{ 
+						Name: itemData.category, 
+						DefaultLocation: itemData.location 
+					}])
+					.select()
+					.single();
+				
+				if (!catError) catId = newCategory.CatID;
+			}
+		}
         
         // Insert inventory item - NOTE THE FIELD NAMES MATCH THE DATABASE SCHEMA
         const { data, error } = await window.supabaseClient
