@@ -1,5 +1,15 @@
 // Javascript for add ingredient modal
 
+function toTitleCase(str) {
+    return str
+        .toLowerCase()
+        .split(" ")
+        .filter(word => word.length > 0)
+        .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(" ");
+}
+
+
 function openModal() {
     document.getElementById("ingredientModal").style.display = "block";
 }
@@ -114,7 +124,10 @@ function setupIngredientFormHandler(allIngredients) {
 
         e.preventDefault();
 
-        const ingrName = document.querySelector("#ingredientName").value.trim();
+        // const ingrName = document.querySelector("#ingredientName").value.trim();
+		const rawName = document.querySelector("#ingredientName").value.trim();
+		const ingrName = toTitleCase(rawName);
+		
         const calories = document.querySelector("input[name='calories']").value;
         const protein = document.querySelector("input[name='protein']").value;
 

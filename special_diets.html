@@ -21,6 +21,39 @@ td, th { border:1px solid #ccc; padding:6px; vertical-align:top; }
 .food-option { display:flex; justify-content:space-between; margin-bottom:5px; }
 .food-option span { flex:1; }
 .food-option button { margin-left:5px; }
+
+@media print {
+
+    /* Hide things I don't want printed */
+    #navbar,
+    #backToCalendar,
+    #printPage,
+    .changeMenuWindow {
+        display: none !important;
+    }
+
+    /* Make table take full page when printing */
+    body {
+        margin: 0;
+        padding: 0;
+    }
+
+    #mealTable {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+    }
+
+    th, td {
+        border: 1px solid black;
+        padding: 6px;
+    }
+
+    /* Prevent weird page breaks inside rows */
+    tr {
+        page-break-inside: avoid;
+    }
+}
 </style>
 </head>
 <body>
@@ -40,6 +73,20 @@ td, th { border:1px solid #ccc; padding:6px; vertical-align:top; }
         background-color: #2C3E50;
     ">Back to Calendar</button>
 </div>
+
+<button id="printPage" style="
+    color: white;
+    font: sans-serif;
+    padding: 6px 12px;
+    font-size: 14px;
+    cursor: pointer;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background-color: #27AE60;
+    margin-left: 10px;
+">
+    Print
+</button>
 
 <table id="mealTable">
     <thead>
@@ -128,6 +175,10 @@ td, th { border:1px solid #ccc; padding:6px; vertical-align:top; }
     
 document.getElementById("backToCalendar").addEventListener("click", () => {
     window.location.href = "calendar.html";
+});
+
+document.getElementById("printPage").addEventListener("click", () => {
+    window.print();
 });
     
 // -----------------------------
