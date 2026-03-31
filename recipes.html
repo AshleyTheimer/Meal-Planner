@@ -99,7 +99,7 @@
 	.mealType[value="Side"]:hover { background-color: #C8F5C8; }
 	.mealType[value="Drink"]:hover { background-color: #D6C2FF; }
 
-	/* Selected Recipe Type Coloring */
+	/* Selected Recipe Type Coloring (darker color when selected) */
 	.mealType.active[value="Breakfast"] { background-color: #FFD84D; }
 	.mealType.active[value="Lunch"] { background-color: #66C2FF; }
 	.mealType.active[value="Dinner"] { background-color: #FF9933; }
@@ -259,15 +259,6 @@
 
     // Change panel background color
     const panel = document.getElementById("recipesPanel");
-
-    const colors = {
-		Breakfast: "#FFF9CC", // light pastel yellow
-		Lunch: "#D9F0FF",     // light baby blue
-		Dinner: "#FFE2CC",    // light orange/peach
-		Dessert: "#FFE4EF",   // light pink
-		Side: "#E4FBE4",      // light green
-		Drink: "#F0E4FF"      // lavender
-	};
 
     const matches = allRecipes.filter(recipe =>
       recipe.Category === category
