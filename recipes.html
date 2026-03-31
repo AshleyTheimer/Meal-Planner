@@ -10,8 +10,18 @@
 	
 	.recipes-wrapper {
 		display: flex;
-		justify-content: center;
-		margin-top: 30px;
+		gap: 30px;
+		padding: 30px;
+	}
+	
+	.recipe-display {
+		flex-grow: 1;
+		background: white;
+		padding: 20px;
+		border-radius: 8px;
+		min-height: 500px;
+		
+		display: none; /* start hidden */
 	}
 
 	.recipes-card {
@@ -78,12 +88,25 @@
 		padding: 10px 14px;
 		cursor: pointer;
 		border-radius: 6px;
+		transition: 0.2s;
 	}
+	
+	/* Hovering Colors */
+	.mealType[value="Breakfast"]:hover { background-color: #FFF2A6; }
+	.mealType[value="Lunch"]:hover { background-color: #BFE4FF; }
+	.mealType[value="Dinner"]:hover { background-color: #FFD1A6; }
+	.mealType[value="Dessert"]:hover { background-color: #FFC2D6; }
+	.mealType[value="Side"]:hover { background-color: #C8F5C8; }
+	.mealType[value="Drink"]:hover { background-color: #D6C2FF; }
 
-	.mealType.active {
-		background-color: crimson;
-		color: black;
-	}
+	/* Selected Recipe Type Coloring */
+	.mealType.active[value="Breakfast"] { background-color: #FFD84D; }
+	.mealType.active[value="Lunch"] { background-color: #66C2FF; }
+	.mealType.active[value="Dinner"] { background-color: #FF9933; }
+	.mealType.active[value="Dessert"] { background-color: #FF80AA; }
+	.mealType.active[value="Side"] { background-color: #66CC66; }
+	.mealType.active[value="Drink"] { background-color: #9966FF; }
+
 
 	.suggestions {
 		position: absolute;
@@ -103,7 +126,24 @@
 	.suggestion-item:hover {
 		background-color: #eee;
 	}
+	
+	/* CSS for selecting a recipe in left box */
+	#recipeResults div {
+		padding: 10px;
+		border-bottom: 1px solid #ddd;
+		cursor: pointer;
+		transition: 0.2s;
+	}
 
+	#recipeResults div:hover {
+		background-color: #e6e6e6;
+	}
+
+	/* Selected Recipe */
+	#recipeResults div.selected {
+		background-color: #cce5ff;
+		font-weight: 600;
+	}
 	
 	</style>
 
@@ -147,55 +187,58 @@
 	<div class="all-content">
 
 		<div class="recipes-wrapper">
+		
+			<!-- Left side -->
 
-    <div class="recipes-card">
+			<div class="recipes-card">
 
-        <h2>Search Recipes</h2>
+				<h2>Search Recipes</h2>
 
-        <div class="recipe-search">
-            <input type="text"
-                class="recipe-input"
-                placeholder="Recipe Search"
-                autocomplete="off">
+				<div class="recipe-search">
+					<input type="text"
+						class="recipe-input"
+						placeholder="Recipe Search"
+						autocomplete="off">
 
-            <input type="hidden" class="recipe-id">
+					<input type="hidden" class="recipe-id">
 			
-			<div class="suggestions"></div>
-        </div>
+					<div class="suggestions"></div>
+				</div>
 
-        <div class="recipe-actions">
-            <button onclick="window.location.href='recipe_form.html'">
-                Add New Recipe
-            </button>
+				<div class="recipe-actions">
+					<button onclick="window.location.href='recipe_form.html'">
+						Add New Recipe
+					</button>
 
-            <button onclick="window.location.href='edit_recipe_form.html'">
-                Update Recipe
-            </button>
-        </div>
+					<button onclick="window.location.href='edit_recipe_form.html'">
+						Update Recipe
+					</button>
+				</div>
 
-        <hr>
+				<hr>
 
-        <h3>Select Meal Type</h3>
+				<h3>Select Meal Type</h3>
 
-        <div class="mealType-container">
-            <button class="mealType" value="Breakfast">Breakfast</button>
-            <button class="mealType" value="Lunch">Lunch</button>
-            <button class="mealType" value="Dinner">Dinner</button>
-            <button class="mealType" value="Dessert">Dessert</button>
-            <button class="mealType" value="Side">Side</button>
-            <button class="mealType" value="Drink">Drink</button>
-        </div>
+				<div class="mealType-container">
+					<button class="mealType" value="Breakfast">Breakfast</button>
+					<button class="mealType" value="Lunch">Lunch</button>
+					<button class="mealType" value="Dinner">Dinner</button>
+					<button class="mealType" value="Dessert">Dessert</button>
+					<button class="mealType" value="Side">Side</button>
+					<button class="mealType" value="Drink">Drink</button>
+				</div>
 
-        <div id="recipeResults"></div>
-        <div id="nutritionModal"></div>
+				<div id="recipeResults"></div>
+				<div id="nutritionModal"></div>
 
-    </div>
+			</div>
+			
+			<!-- Right side, which is empty until a recipe is clicked -->
+			
+			<div id="recipeDisplay" class="recipe-display"></div>
 
-</div>
+		</div>
 	</div>
-
-	<!-- <div id="recipeResults"></div>
-	<div id="nutritionModal"></div> -->
 
 <script>
 
@@ -225,9 +268,6 @@
 		Side: "#E4FBE4",      // light green
 		Drink: "#F0E4FF"      // lavender
 	};
-	
-	document.body.style.backgroundColor = colors[category] || "#f4f6f8";
-    //panel.style.backgroundColor = colors[category] || "#f2f2f2";
 
     const matches = allRecipes.filter(recipe =>
       recipe.Category === category
@@ -235,13 +275,21 @@
 
     const resultsDiv = document.getElementById("recipeResults");
     resultsDiv.innerHTML = "";
-    document.getElementById("nutritionModal").innerHTML = "";
 
     matches.forEach(match => {
-      const div = document.createElement("div");
+	  const div = document.createElement("div");
       div.textContent = match.Name;
       div.style.cursor = "pointer";
-      div.onclick = () => loadRecipeDetails(match.RecipeID);
+	  div.onclick = () => {
+		// remove previous selection
+		document.querySelectorAll("#recipeResults div")
+			.forEach(el => el.classList.remove("selected"));
+
+		// highlight clicked one
+		div.classList.add("selected");
+
+		loadRecipeDetails(match.RecipeID);
+	  };
       resultsDiv.appendChild(div);
     });
   });
@@ -278,10 +326,22 @@
 				option.textContent = match.Name;
 				option.className = "suggestion-item";
 
+				
 				option.onclick = () => {
 					input.value = match.Name;
 					hiddenId.value = match.RecipeID;
 					suggestions.innerHTML = "";
+
+					// highlight in list if visible
+					document.querySelectorAll("#recipeResults div")
+						.forEach(el => {
+							if (el.textContent === match.Name) {
+								el.classList.add("selected");
+							} else {
+								el.classList.remove("selected");
+							}
+						});
+
 					loadRecipeDetails(match.RecipeID);
 				};
 
@@ -413,7 +473,8 @@ async function get_recipe_ingredients_nutrition(recipeID) {
 	// ===============================
 	function displayRecipe(recipe, nutrition, ingredients) {
 
-		const container = document.getElementById("nutritionModal");
+		const container = document.getElementById("recipeDisplay");
+		container.style.display = "block";
 
 		const ingredientList = ingredients.map(item => `
 			<li>${decimalToFraction(item.BaseQtyNeed)} ${item.Unit} ${item.INGREDIENTS.Name}</li>
@@ -504,12 +565,6 @@ async function get_recipe_ingredients_nutrition(recipeID) {
 		}
 
 		const list = document.getElementById("ingredientList");
-
-		//const items = data.map(ing => `
-		//	<li>
-		//	${decimalToFraction(ing.scaledqty)} ${ing.unit} ${ing.ingredientname}
-		//	</li>
-		//`).join("");
 		
 		const items = data.map(ing => {
 			const scaled = isConvertable(ing.scaledqty, ing.unit);
