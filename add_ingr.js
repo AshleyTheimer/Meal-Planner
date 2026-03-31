@@ -1,5 +1,8 @@
 // Javascript for add ingredient modal
 
+
+// function to make ingredient have first letter of each new word capitalized in db
+
 function toTitleCase(str) {
     return str
         .toLowerCase()
@@ -8,7 +11,6 @@ function toTitleCase(str) {
         .map(word => word.charAt(0).toUpperCase() + word.slice(1))
         .join(" ");
 }
-
 
 function openModal() {
     document.getElementById("ingredientModal").style.display = "block";
