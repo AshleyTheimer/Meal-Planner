@@ -1,3 +1,4 @@
+
 // inventory.js - Complete inventory management with dummy rows for empty categories
 
 const form = document.getElementById("ingredientForm");
@@ -279,11 +280,6 @@ async function initInventoryTable() {
 
 // Calculate total quantity
 function calculateTotalQuantity(item) {
-    console.log("QtyInPkgs: ", (Number(item.QtyInPkgs) || 0));
-    console.log("FullContainers: ", (Number(item.NumUnits) || 0));
-    console.log("PkgsInContainer: ", (Number(item.NumInUnit) || 0));
-    console.log("SurplusPkgs: ", (Number(item.SurplusPkgs) || 0));
-    console.log("here: ", (Number(item.QtyInPkgs) || 0) * ((Number(item.NumUnits) || 0) * (Number(item.PkgsInContainer) || 0) + (Number(item.SurplusPkgs) || 0)));
     return (Number(item.QtyInPkgs) || 0) * ((Number(item.NumUnits) || 0) * (Number(item.NumInUnit) || 0) + (Number(item.SurplusPkgs) || 0));
 }
 

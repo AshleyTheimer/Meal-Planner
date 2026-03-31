@@ -196,63 +196,33 @@ function calculateDateRange(currentDate) {
    * Fetch breakfast for a specific day
    */
   async function fetchBreakfastForDay(dayID) {
-    try {
-      const { data, error } = await window.supabaseClient
-        .from('SAVED_MEAL_PLANS')
-        .select(`
-          DietSectionID,
-          DietID,
-          DayID,
-          Category,
-          DIET_TYPES (
-            DietID,
-            Name,
-            CurrentServings
-          ),
-          SAVED_SECTIONS (
-            RecipeID,
-            RECIPES (
-              RecipeID,
-              Name,
-              BaseServings,
-              Category
-            )
-          )
-        `)
-        .eq('DayID', dayID)
-        .eq('Category', 'Breakfast');
+  try {
+    const { data, error } = await supabaseClient
+      .rpc('get_saved_diets_for_day', { day_id: dayID });
 
-      if (error) {
-        console.error('Error fetching breakfast:', error);
-        return [];
-      }
-
-      // Flatten the nested structure
-      const meals = [];
-      data.forEach(plan => {
-        plan.SAVED_SECTIONS?.forEach(section => {
-          if (section.RECIPES) {
-            meals.push({
-              RecipeID: section.RecipeID,
-              RecipeName: section.RECIPES.Name,
-              BaseServings: section.RECIPES.BaseServings,
-              CurrentServings: plan.DIET_TYPES?.CurrentServings || 1,
-              DietID: plan.DietID,
-              DietName: plan.DIET_TYPES?.Name,
-              MealTime: 'Breakfast',
-              SectionID: plan.DietSectionID
-            });
-          }
-        });
-      });
-
-      return meals;
-
-    } catch (error) {
-      console.error('Error in fetchBreakfastForDay:', error);
+    if (error) {
+      console.error('RPC error:', error);
       return [];
     }
+
+    if (!data) return [];
+    //console.log(data);
+    return data.map(row => ({
+      RecipeID: row.recipeid,
+      RecipeName: row.recipename,
+      BaseServings: row.baseservings,
+      CurrentServings: row.currentservings || 1,
+      DietID: row.dietid,
+      DietName: row.dietname,
+      MealTime: 'Breakfast',
+      SectionID: row.dietsectionid
+    }));
+
+  } catch (error) {
+    console.error('Error in fetchBreakfastForDay:', error);
+    return [];
   }
+}
 
   /**
    * Fetch lunch and dinner for a specific day
@@ -260,49 +230,26 @@ function calculateDateRange(currentDate) {
   async function fetchLunchDinnerForDay(month, day) {
     try {
       const { data, error } = await window.supabaseClient
-        .from('MENU_SECTION')
-        .select(`
-          SectionID,
-          Month,
-          Day,
-          MealTime,
-          MENU_ITEMS (
-            RecipeID,
-            RECIPES (
-              RecipeID,
-              Name,
-              BaseServings,
-              Category
-            )
-          )
-        `)
-        .eq('Month', month)
-        .eq('Day', day)
-        .in('MealTime', ['Lunch', 'Dinner']);
+        .rpc('get_lunch_dinner_for_day', {
+          p_month: month,
+          p_day: day
+        });
 
       if (error) {
-        console.error('Error fetching lunch/dinner:', error);
+        console.error('RPC error (lunch/dinner):', error);
         return [];
       }
 
-      // Flatten the nested structure
-      const meals = [];
-      data.forEach(section => {
-        section.MENU_ITEMS?.forEach(item => {
-          if (item.RECIPES) {
-            meals.push({
-              RecipeID: item.RecipeID,
-              RecipeName: item.RECIPES.Name,
-              BaseServings: item.RECIPES.BaseServings,
-              CurrentServings: 1, // Default for lunch/dinner
-              MealTime: section.MealTime,
-              SectionID: section.SectionID
-            });
-          }
-        });
-      });
-
-      return meals;
+      if (!data) return [];
+      
+      return data.map(row => ({
+        RecipeID: row.recipeid,
+        RecipeName: row.recipename,
+        BaseServings: row.baseservings,
+        CurrentServings: 1,
+        MealTime: row.mealtime,
+        SectionID: row.sectionid
+      }));
 
     } catch (error) {
       console.error('Error in fetchLunchDinnerForDay:', error);
@@ -314,50 +261,54 @@ function calculateDateRange(currentDate) {
    * Fetch recipes with their ingredients
    */
   async function fetchRecipesWithIngredients(recipeIds) {
-    if (recipeIds.length === 0) return {};
+  if (recipeIds.length === 0) return {};
 
-    try {
-      const { data, error } = await window.supabaseClient
-        .from('RECIPE_INGREDIENTS')
-        .select(`
-          RecipeID,
-          IngredientID,
-          BaseQtyNeed,
-          Unit,
-          PrepAdvance,
-          IngredientOrder,
-          INGREDIENTS (
-            IngredientID,
-            Name,
-            BaseUnit,
-            NutritionBaseServing,
-            Calories,
-            Protein
-          )
-        `)
-        .in('RecipeID', recipeIds);
-
-      if (error) {
-        console.error('Error fetching recipe ingredients:', error);
-        return {};
-      }
-
-      // Group by RecipeID
-      const recipesMap = {};
-      data.forEach(item => {
-        if (!recipesMap[item.RecipeID]) {
-          recipesMap[item.RecipeID] = [];
-        }
-        recipesMap[item.RecipeID].push(item);
+  try {
+    const { data, error } = await window.supabaseClient
+      .rpc('get_recipes_with_ingredients', {
+        recipe_ids: recipeIds
       });
 
-      return recipesMap;
-
-    } catch (error) {
-      console.error('Error in fetchRecipesWithIngredients:', error);
+    if (error) {
+      console.error('RPC error (recipes):', error);
       return {};
     }
+
+    if (!data) return {};
+
+    // Group by RecipeID
+    const recipesMap = {};
+
+    data.forEach(row => {
+      const recipeId = row.recipeid;
+
+      if (!recipesMap[recipeId]) {
+        recipesMap[recipeId] = [];
+      }
+
+      recipesMap[recipeId].push({
+        RecipeID: row.recipeid,
+        IngredientID: row.ingredientid,
+        BaseQtyNeed: row.baseqtyneed,
+        Unit: row.unit,
+        PrepAdvance: row.prepadvance,
+        IngredientOrder: row.ingredientorder,
+        INGREDIENTS: {
+          Name: row.ingredientname,
+          BaseUnit: row.baseunit,
+          Calories: row.calories,
+          Protein: row.protein
+        }
+      });
+    });
+
+    return recipesMap;
+
+  } catch (error) {
+    console.error('Error in fetchRecipesWithIngredients:', error);
+    return {};
   }
+}
 
   /**
    * Calculate total quantities needed for each ingredient
