@@ -21,6 +21,18 @@ function formatMealEnum(meal) {
 }
 
 // ===============================
+// CATEGORY COLORS
+// ===============================
+const categoryColors = {
+  breakfast: "#FFD84D",
+  lunch: "#66C2FF",
+  dinner: "#FF9933",
+  dessert: "#FF80AA",
+  side: "#66CC66",
+  drink: "#9966FF"
+};
+
+// ===============================
 // NOTIFY OTHER PAGES OF CHANGES
 // ===============================
 
@@ -129,9 +141,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       calendarEvent.setExtendedProp("isPlaceholder", false);
       
       // Update the background color (remove placeholder styling)
-      calendarEvent.setProp("backgroundColor", null);
+      /* calendarEvent.setProp("backgroundColor", null);
       calendarEvent.setProp("borderColor", null);
-      calendarEvent.setProp("textColor", null);
+      calendarEvent.setProp("textColor", null); */
+	  
+	  const selectedRecipe = allRecipes.find(r => r.RecipeID == recipeID);
+	  const category = (selectedRecipe?.Category || "").toLowerCase();
+	  const color = categoryColors[category] || null;
+
+	  calendarEvent.setProp("backgroundColor", color);
+	  calendarEvent.setProp("borderColor", color);
+	  calendarEvent.setProp("textColor", "#000");
+	  calendarEvent.setExtendedProp("category", category);
       
       // Update the radio button
       selectedRadio.value = recipeID;
@@ -553,7 +574,7 @@ async function loadMenuSections() {
       MealTime,
       MENU_ITEMS(
         RecipeID,
-        RECIPES(Name)
+        RECIPES(Name, Category)
       )
     `);
   if (error) { 
@@ -589,8 +610,28 @@ async function populateCalendar() {
       section.MENU_ITEMS?.forEach((item, index) => {
         const start = new Date(year, section.Month-1, section.Day, baseHour, index*10);
         const end = new Date(start.getTime() + 600000);
+		
+		const recipeCategory = (item.RECIPES?.Category || "").toLowerCase();
+		const color = categoryColors[recipeCategory] || null;
 
-        calendar.addEvent({
+		calendar.addEvent({
+			id: `${section.SectionID}-${item.RecipeID}`,
+			title: item.RECIPES?.Name || "Unknown",
+			start,
+			end,
+			backgroundColor: color,
+			borderColor: color,
+			textColor: "#000",
+			extendedProps: { 
+				meal, 
+				RecipeID: item.RecipeID, 
+				SectionID: section.SectionID,
+				isPlaceholder: false,
+				category: recipeCategory
+			}
+		});
+
+        /* calendar.addEvent({
           id: `${section.SectionID}-${item.RecipeID}`,
           title: item.RECIPES?.Name || "Unknown",
           start, end,
@@ -600,7 +641,7 @@ async function populateCalendar() {
             SectionID: section.SectionID,
             isPlaceholder: false
           }
-        });
+        }); */
       });
     });
   } finally {
@@ -718,7 +759,7 @@ async function loadBreakfastSections() {
       DayID,
       SAVED_SECTIONS(
         RecipeID,
-        RECIPES(Name)
+        RECIPES(Name, Category)
       )
     `)
     .eq("Category","Breakfast");
