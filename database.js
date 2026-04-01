@@ -850,30 +850,42 @@ window.updateInventoryItem = async function(itemId, updates) {
         updateData.LastUpdate = new Date().toISOString().split('T')[0];
         
         // Handle category update
-        if (updates.category) {
-            const { data: category } = await window.supabaseClient
-                .from('INVENTORY_CATEGORIES')
-                .select('CatID')
-                .eq('Name', updates.category)
-                .single();
-            
-            if (category) {
-                updateData.CatID = category.CatID;
-            } else {
-                // Create new category
-                const { data: newCategory, error: catError } = await window.supabaseClient
-                    .from('INVENTORY_CATEGORIES')
-                    .insert([{ Name: updates.category }])
-                    .select()
-                    .single();
-                
-                if (catError) {
-                    console.error('Error creating category:', catError);
-                    return { success: false, error: catError.message };
-                }
-                updateData.CatID = newCategory.CatID;
-            }
-        }
+        // database.js – inside updateInventoryItem()
+		if (updates.category) {
+			const location = updates.location;   // location must be provided
+			if (!location) {
+				// Fallback: fetch the item's current location
+				const { data: currentItem } = await window.supabaseClient
+					.from('INVENTORY_ITEMS')
+					.select('Location')
+					.eq('ItemID', itemId)
+					.single();
+				if (currentItem) location = currentItem.Location;
+			}
+
+			const { data: category } = await window.supabaseClient
+				.from('INVENTORY_CATEGORIES')
+				.select('CatID')
+				.eq('Name', updates.category)
+				.eq('DefaultLocation', location)   // ← use location
+				.single();
+
+			if (category) {
+				updateData.CatID = category.CatID;
+			} else {
+				// Create new category for this location
+				const { data: newCategory, error: catError } = await window.supabaseClient
+					.from('INVENTORY_CATEGORIES')
+					.insert([{ Name: updates.category, DefaultLocation: location }])
+					.select()
+					.single();
+				if (catError) {
+					console.error('Error creating category:', catError);
+					return { success: false, error: catError.message };
+				}
+				updateData.CatID = newCategory.CatID;
+			}
+		}
         
         // Handle ingredient name update (if needed)
         if (updates.Name) {

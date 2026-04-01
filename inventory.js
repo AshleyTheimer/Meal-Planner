@@ -8,7 +8,7 @@ const form = document.getElementById("ingredientForm");
 let inventoryTable = null;
 let hasUnsavedChanges = false;
 let originalData = new Map(); // Store original data for comparison
-let categoriesToDelete = new Set();
+let categoriesToDelete = [];  // each element: { name, location }
 
 // Available units for dropdown
 const AVAILABLE_UNITS = [
@@ -481,20 +481,38 @@ async function saveAllChanges() {
             }
         }
 		
-		// Process category deletions
-		for (const catName of categoriesToDelete) {
-			console.log('Deleting category from database:', catName);
-			
-			// Call your Supabase function
-			const { error } = await window.supabaseClient
-				.rpc('delete_category_if_empty', { cat_name: catName });
+		// inventory.js – inside saveAllChanges()
+		for (const cat of categoriesToDelete) {
+			// Find CatID for this name+location
+			const { data: category } = await window.supabaseClient
+				.from('INVENTORY_CATEGORIES')
+				.select('CatID')
+				.eq('Name', cat.name)
+				.eq('DefaultLocation', cat.location)
+				.single();
 
-			if (!error) {
-				changes.push(`✓ Removed category "${catName}"`);
-			} else {
-				errors.push(`✗ Failed to remove category "${catName}": ${error.message}`);
+			if (category) {
+				// Check if any inventory items still use this CatID
+				const { count, error: countError } = await window.supabaseClient
+					.from('INVENTORY_ITEMS')
+					.select('*', { count: 'exact', head: true })
+					.eq('CatID', category.CatID);
+
+				if (!countError && count === 0) {
+					const { error: deleteError } = await window.supabaseClient
+						.from('INVENTORY_CATEGORIES')
+						.delete()
+						.eq('CatID', category.CatID);
+
+					if (!deleteError) {
+						changes.push(`✓ Removed category "${cat.name}" at "${cat.location}"`);
+					} else {
+						errors.push(`✗ Failed to remove category "${cat.name}": ${deleteError.message}`);
+					}
+				}
 			}
 		}
+		categoriesToDelete = []; // clear after processing
 		
 		// Clear the tracking set after saving
 		categoriesToDelete.clear();
@@ -878,10 +896,12 @@ async function addNewCategory() {
             .from('INVENTORY_CATEGORIES')
             .select('CatID')
             .eq('Name', trimmedName)
+			.eq('DefaultLocation', location)
             .single();
         
         if (existingCategory) {
-            alert('Category already exists!');
+            //alert(`Category "${trimmedName}" already exists at location "${location}".`);
+			alert(`Category "${trimmedName}" already exists here.`);
             return;
         }
         
@@ -1271,7 +1291,6 @@ async function switchLocation(location, activeTabElement) {
 	
 	window.currentLocation = location;
 
-// Add this right after
 updateAddCategoryButtonState(location);
 }
 
@@ -1281,7 +1300,7 @@ async function getDataWithDummyRows(realItems, location) {
         return realItems;
     }
 
-    // ❗ FIX: use the function param, not global
+    // use the function param, not global
     if (location === 'All') {
         return realItems;
     }
@@ -1308,7 +1327,7 @@ async function getDataWithDummyRows(realItems, location) {
         const dummyRows = [];
 
         categories.forEach(cat => {
-            // ✅ FIX: only match categories for THIS location
+            // only match categories for THIS location
             if (
                 cat.DefaultLocation === location &&
                 !categoriesWithItems.has(cat.Name)
@@ -1374,7 +1393,7 @@ async function deleteCategoryWithConfirm(category) {
 
     if (confirm(message)) {
         // 1. Add to our "pending deletion" list
-        categoriesToDelete.add(category);
+        categoriesToDelete.push({ name: category, location: window.currentLocation });
         
         // 2. Remove rows from the UI
         rows.forEach(row => row.delete());
