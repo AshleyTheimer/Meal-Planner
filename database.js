@@ -732,81 +732,77 @@ window.addInventoryItem = async function(itemData) {
     }
     
     try {
-        // First, check if ingredient exists, if not create it
+        // First, check if ingredient exists – do NOT create it automatically
         let ingredientId = itemData.IngredientID;
         
         if (!ingredientId) {
-            // Check if ingredient with this name exists
-            const { data: existingIngredient } = await window.supabaseClient
+            // Look up ingredient by name
+            const { data: existingIngredient, error: lookupError } = await window.supabaseClient
                 .from('INGREDIENTS')
                 .select('IngredientID')
                 .eq('Name', itemData.Name)
-                .single();
+                .maybeSingle();  // Use maybeSingle to avoid error when not found
+            
+            if (lookupError) {
+                console.error('Error looking up ingredient:', lookupError);
+                return { success: false, error: lookupError.message };
+            }
             
             if (existingIngredient) {
                 ingredientId = existingIngredient.IngredientID;
             } else {
-                // Create new ingredient
-                const { data: newIngredient, error: ingredientError } = await window.supabaseClient
-                    .from('INGREDIENTS')
-                    .insert([{
-                        Name: itemData.Name,
-                        BaseUnit: itemData.UnitType || 'Package',  // Use UnitType for BaseUnit
-                        NutritionBaseServing: 1,
-                        Calories: 0,
-                        Protein: 0
+                // Ingredient does not exist – reject
+                return { 
+                    success: false, 
+                    error: `Ingredient "${itemData.Name}" does not exist. Please add it first using the "Add New Ingredient" option.` 
+                };
+            }
+        }
+        
+        // Get category ID (same as before)
+        let catId = itemData.CatID;
+        if (!catId && itemData.category) {
+            const { data: category } = await window.supabaseClient
+                .from('INVENTORY_CATEGORIES')
+                .select('CatID')
+                .eq('Name', itemData.category)
+                .eq('DefaultLocation', itemData.location)
+                .maybeSingle();
+            
+            if (category) {
+                catId = category.CatID;
+            } else {
+                // Create new category for this location if needed
+                const { data: newCategory, error: catError } = await window.supabaseClient
+                    .from('INVENTORY_CATEGORIES')
+                    .insert([{ 
+                        Name: itemData.category, 
+                        DefaultLocation: itemData.location 
                     }])
                     .select()
                     .single();
                 
-                if (ingredientError) {
-                    console.error('Error creating ingredient:', ingredientError);
-                    return { success: false, error: ingredientError.message };
+                if (catError) {
+                    console.error('Error creating category:', catError);
+                } else {
+                    catId = newCategory.CatID;
                 }
-                ingredientId = newIngredient.IngredientID;
             }
         }
         
-        // Get category ID based on Name AND Location
-		let catId = itemData.CatID;
-		if (!catId && itemData.category) {
-			const { data: category } = await window.supabaseClient
-				.from('INVENTORY_CATEGORIES')
-				.select('CatID')
-				.eq('Name', itemData.category)
-				.eq('DefaultLocation', itemData.location) // Match the location too!
-				.single();
-			
-			if (category) {
-				catId = category.CatID;
-			} else {
-				// Create new category tied to this specific location
-				const { data: newCategory, error: catError } = await window.supabaseClient
-					.from('INVENTORY_CATEGORIES')
-					.insert([{ 
-						Name: itemData.category, 
-						DefaultLocation: itemData.location 
-					}])
-					.select()
-					.single();
-				
-				if (!catError) catId = newCategory.CatID;
-			}
-		}
-        
-        // Insert inventory item - NOTE THE FIELD NAMES MATCH THE DATABASE SCHEMA
+        // Insert inventory item
         const { data, error } = await window.supabaseClient
             .from('INVENTORY_ITEMS')
             .insert([{
                 IngredientID: ingredientId,
-                NumUnits: Number(itemData.NumUnits) || 0,           // Quantity number
+                NumUnits: Number(itemData.NumUnits) || 0,
                 NumInUnit: Number(itemData.NumInUnit) || 0,
                 SurplusPkgs: Number(itemData.SurplusPkgs) || 0,
                 QtyInPkg: Number(itemData.QtyInPkgs) || 0,
-                Unit: itemData.UnitType || 'Package',               // Measurement unit
+                Unit: itemData.UnitType || 'Package',
                 MinQty: Number(itemData.MinQty) || 0,
                 CatID: catId,
-				Location: itemData.location || 'Miscellaneous', // default to Storage
+                Location: itemData.location || 'Miscellaneous',
                 LastUpdate: new Date().toISOString().split('T')[0]
             }])
             .select()
