@@ -513,9 +513,6 @@ async function saveAllChanges() {
 			}
 		}
 		categoriesToDelete = []; // clear after processing
-		
-		// Clear the tracking set after saving
-		categoriesToDelete.clear();
         
         
         // Show results
@@ -735,8 +732,8 @@ async function addItemToCategory(category) {
         }
     }
     
-    // Add real row
-    inventoryTable.addRow({
+    // Add real row (this returns a Promise that resolves to the new row)
+    const newRow = await inventoryTable.addRow({
         Name: '',
         category: category,
         location: currentLocation,
@@ -752,21 +749,43 @@ async function addItemToCategory(category) {
 
     markAsUnsaved();
 
-    // Scroll to the new row and focus on Name field
+    // Reattach group button listeners after row addition (in case group header refreshed)
+    setTimeout(() => attachGroupButtonListeners(), 100);
+
+    // Move the new row to the top of its category group (above existing items)
+    const allRows = inventoryTable.getRows();
+    let firstRealRowIndex = -1;
+    for (let i = 0; i < allRows.length; i++) {
+        const data = allRows[i].getData();
+        if (!data.isDummy && data.category === category && data.location === currentLocation) {
+            firstRealRowIndex = i;
+            break;
+        }
+    }
+
+    // If there is an existing real row and the new row is not already at that index, move it
+    if (firstRealRowIndex !== -1) {
+        const newRowIndex = allRows.indexOf(newRow);
+        if (newRowIndex !== firstRealRowIndex) {
+            // Move the new row before the first existing row
+            newRow.move(firstRealRowIndex);
+        }
+    }
+
+    // Scroll to and focus the name field of the new row
     setTimeout(() => {
-        const rows = inventoryTable.getRows();
-        if (rows.length > 0) {
-            const newRow = rows[rows.length - 1];
-            newRow.scrollTo();
-            const nameCell = newRow.getCell('Name');
-            if (nameCell) {
-                nameCell.edit();
-            }
+        newRow.scrollTo();
+        const nameCell = newRow.getCell('Name');
+        if (nameCell) {
+            nameCell.edit();
         }
     }, 200);
 }
 
-// Ingredient editor for autocomplete
+// inventory.js – replace the existing ingredientEditor
+
+let isCommitting = false; // Flag to prevent double commit on blur
+
 function ingredientEditor(cell, onRendered, success, cancel) {
     const input = document.createElement("input");
     input.type = "text";
@@ -774,10 +793,6 @@ function ingredientEditor(cell, onRendered, success, cancel) {
     input.style.width = "100%";
     input.style.boxSizing = "border-box";
 
-    const hiddenId = document.createElement("input");
-    hiddenId.type = "hidden";
-
-    // Suggestions container outside the cell
     const suggestions = document.createElement("div");
     suggestions.style.position = "absolute";
     suggestions.style.background = "white";
@@ -800,17 +815,8 @@ function ingredientEditor(cell, onRendered, success, cancel) {
         positionSuggestions();
     });
 
-    // Hide suggestions on blur
-    input.addEventListener("blur", () => {
-        setTimeout(() => suggestions.style.display = "none", 200);
-        const value = input.value.trim();
-        if (!value) cancel();
-        else success(value);
-    });
-
-    // Autocomplete
-    input.addEventListener("input", () => {
-        const query = input.value.toLowerCase();
+    // Helper to update the dropdown
+    function updateSuggestions(query) {
         suggestions.innerHTML = "";
         if (!query) {
             suggestions.style.display = "none";
@@ -818,10 +824,10 @@ function ingredientEditor(cell, onRendered, success, cancel) {
         }
 
         const matches = (allIngredients || [])
-            .filter(i => i.name && i.name.toLowerCase().includes(query))
+            .filter(i => i.name && i.name.toLowerCase().includes(query.toLowerCase()))
             .sort((a, b) => {
-                const aStarts = a.name.toLowerCase().startsWith(query);
-                const bStarts = b.name.toLowerCase().startsWith(query);
+                const aStarts = a.name.toLowerCase().startsWith(query.toLowerCase());
+                const bStarts = b.name.toLowerCase().startsWith(query.toLowerCase());
                 if (aStarts && !bStarts) return -1;
                 if (!aStarts && bStarts) return 1;
                 return a.name.localeCompare(b.name);
@@ -835,45 +841,90 @@ function ingredientEditor(cell, onRendered, success, cancel) {
             option.style.cursor = "pointer";
             option.addEventListener("mouseenter", () => option.style.background = "#f0f0f0");
             option.addEventListener("mouseleave", () => option.style.background = "white");
-
-            // Update input AND call success immediately
-            option.addEventListener("mousedown", e => {
-                e.preventDefault(); // prevent input blur
+            option.addEventListener("mousedown", (e) => {
+                e.preventDefault();      // prevent input blur
+                isCommitting = true;      // mark that we are about to commit
                 input.value = match.name;
-                hiddenId.value = match.ingredientid;
                 suggestions.style.display = "none";
-                success(match.name); // fills the cell immediately
+                success(match.name);
+                // reset flag after a short delay to allow blur to see it
+                setTimeout(() => { isCommitting = false; }, 100);
             });
-
             suggestions.appendChild(option);
         });
 
+        // Add "Add New Ingredient" option
         const addOption = document.createElement("div");
         addOption.textContent = "Add New Ingredient...";
         addOption.style.padding = "4px 8px";
         addOption.style.cursor = "pointer";
         addOption.style.fontStyle = "italic";
-		
-		addOption.addEventListener("mousedown", e => {
-			e.preventDefault();
-
-			console.log("Add New Ingredient clicked");
-
-			hiddenId.value = -1;
-			suggestions.style.display = "none";
-
-			openModal();
-
-			// REQUIRED for Tabulator to behave correctly
-			success("");
-			
-			openModal();
-		});
-
+        addOption.addEventListener("mouseenter", () => addOption.style.background = "#f0f0f0");
+        addOption.addEventListener("mouseleave", () => addOption.style.background = "white");
+        addOption.addEventListener("mousedown", async (e) => {
+            e.preventDefault();
+            suggestions.style.display = "none";
+            
+            // Open the modal and wait for the new ingredient name
+            const newName = await showAddIngredientModal(); // must return the new name or null
+            if (newName) {
+                // Reload the global ingredient list
+                await loadIngredients();
+                // Set the cell value and commit
+                input.value = newName;
+                isCommitting = true;
+                success(newName);
+                setTimeout(() => { isCommitting = false; }, 100);
+            } else {
+                // User cancelled – revert to previous value
+                cancel();
+            }
+        });
         suggestions.appendChild(addOption);
 
         positionSuggestions();
         suggestions.style.display = "block";
+    }
+
+    input.addEventListener("input", () => {
+        updateSuggestions(input.value);
+    });
+
+    input.addEventListener("blur", () => {
+        // If we are already committing (e.g., from dropdown click), do nothing
+        if (isCommitting) return;
+        
+        setTimeout(() => suggestions.style.display = "none", 200);
+        const value = input.value.trim();
+        if (!value) {
+            cancel();
+            return;
+        }
+        
+        // Check if the value exists in the ingredient list
+        const existing = allIngredients.find(i => i.name.toLowerCase() === value.toLowerCase());
+        if (existing) {
+            success(value);
+        } else {
+            alert(`"${value}" is not a known ingredient. Please select from the list or use "Add New Ingredient".`);
+            cancel(); // revert to original value
+        }
+    });
+
+    // Clean up suggestions when editor is destroyed
+    const cleanup = () => {
+        if (suggestions && suggestions.parentNode) suggestions.remove();
+    };
+    onRendered(() => {
+        // Ensure cleanup runs when the editor is destroyed
+        const destroy = cell.getRow().table.modules.edit.currentCell;
+        if (destroy && destroy.destroyEditor) {
+            const originalDestroy = destroy.destroyEditor;
+            destroy.destroyEditor = function(...args) {
+                cleanup();
+                return originalDestroy.apply(this, args);
+            };
+        }
     });
 
     return input;
