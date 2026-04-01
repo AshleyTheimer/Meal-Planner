@@ -40,6 +40,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     return data;
   };
+  
+  
 
   // ===============================
   // SHOPPING LIST FUNCTIONALITY
@@ -242,11 +244,13 @@ function calculateDateRange(currentDate) {
 
       if (!data) return [];
       
+      const servings = document.getElementById("peopleCount").value;
+      
       return data.map(row => ({
         RecipeID: row.recipeid,
         RecipeName: row.recipename,
         BaseServings: row.baseservings,
-        CurrentServings: 1,
+        CurrentServings: servings,
         MealTime: row.mealtime,
         SectionID: row.sectionid
       }));
@@ -383,12 +387,12 @@ function calculateDateRange(currentDate) {
             BaseUnit
           )
         `);
-
+      
       if (error) {
         console.error('Error fetching inventory:', error);
         return [];
       }
-
+      console.log("inv data: ", data);
       return data;
 
     } catch (error) {
@@ -405,11 +409,11 @@ function calculateDateRange(currentDate) {
     const inventoryMap = new Map();
     inventory.forEach(item => {
       // Calculate total available quantity
-      let totalAvailable = item.NumUnits * item.NumInUnit;
-      totalAvailable += item.SurplusPkgs * item.QtyInPkg;
+      let packagesAvailable = (item.NumUnits * item.NumInUnit) + item.SurplusPkgs;
+      let totalQtyAvailable = packagesAvailable * item.QtyInPkg;
 
       inventoryMap.set(item.IngredientID, {
-        available: totalAvailable,
+        available: totalQtyAvailable,
         minQty: item.MinQty,
         unit: item.Unit
       });
@@ -419,10 +423,12 @@ function calculateDateRange(currentDate) {
       const inventory = inventoryMap.get(ingredient.ingredientId);
       let neededQuantity = ingredient.totalQuantity;
       let currentStock = 0;
+      let usableStock = 0;
 
       if (inventory) {
         currentStock = inventory.available;
-        neededQuantity = Math.max(0, ingredient.totalQuantity - inventory.available);
+        usableStock = currentStock - Math.max(0, inventory.minQty);
+        neededQuantity = Math.max(0, ingredient.totalQuantity - usableStock);
       }
 
       return {
