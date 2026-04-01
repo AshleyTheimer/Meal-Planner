@@ -33,14 +33,11 @@ async function initInventoryTable() {
         console.log(`Loaded ${inventoryData.length} inventory items`);
         console.log('Sample data:', inventoryData[0]); // Debug: see what data looks like
         
-        // Ensure current location is set (default to 'All')
-        window.currentLocation = window.currentLocation || 'All';
+		//Set default location if not already set
+        window.currentLocation = window.currentLocation || 'Stock';
         
-        // Filter by current location and add dummy rows
-        let filteredData = inventoryData;
-        if (window.currentLocation !== 'All') {
-            filteredData = inventoryData.filter(item => item.location === window.currentLocation);
-        }
+        // Fetch all data, filter by current location
+        let filteredData = inventoryData.filter(item => item.location === window.currentLocation);
         const displayData = await getDataWithDummyRows(filteredData, window.currentLocation);
         
         // Store original data for change detection (only real items, not dummy)
@@ -518,19 +515,17 @@ async function saveAllChanges() {
         // Show results
         showSaveResults(changes, errors);
         
-        // Refresh data and reapply dummy rows
-        const refreshedData = await window.fetchInventoryItems();
-        let filteredData = refreshedData;
-        if (window.currentLocation !== 'All') {
-            filteredData = refreshedData.filter(item => item.location === window.currentLocation);
-        }
-        const displayData = await getDataWithDummyRows(filteredData, window.currentLocation);
-        if (inventoryTable) {
-            inventoryTable.setData(displayData);
-            storeOriginalData(displayData.filter(item => !item.isDummy));
-            clearUnsavedChanges();
-            setTimeout(() => attachGroupButtonListeners(), 100);
-        }
+		// Refresh data and reapply dummy rows
+		const refreshedData = await window.fetchInventoryItems();
+		// Always filter by current location (no 'All' case)
+		let filteredData = refreshedData.filter(item => item.location === window.currentLocation);
+		const displayData = await getDataWithDummyRows(filteredData, window.currentLocation);
+		if (inventoryTable) {
+			inventoryTable.setData(displayData);
+			storeOriginalData(displayData.filter(item => !item.isDummy));
+			clearUnsavedChanges();
+			setTimeout(() => attachGroupButtonListeners(), 100);
+		}
         
     } catch (error) {
         console.error('Error saving changes:', error);
@@ -720,9 +715,9 @@ async function addItemToCategory(category) {
         await loadIngredients();
     }
     
-    const currentLocation = window.currentLocation === 'All' ? 'Miscellaneous' : window.currentLocation;
+    const currentLocation = window.currentLocation;
 
-    // Remove dummy row for this category if it exists
+    // Remove dummy row for this category
     const rows = inventoryTable.getRows();
     for (let i = 0; i < rows.length; i++) {
         const rowData = rows[i].getData();
@@ -936,10 +931,7 @@ async function addNewCategory() {
     const categoryName = prompt('Enter new category name:');
     if (!categoryName || categoryName.trim() === '') return;
 	
-	const location = window.currentLocation === 'All' 
-    ? 'Miscellaneous' 
-    : window.currentLocation;
-    
+	const location = window.currentLocation;
     const trimmedName = categoryName.trim();
     
     try {
@@ -1024,17 +1016,10 @@ function updateAddCategoryButtonState(location) {
     const btn = document.getElementById('add-category');
     if (!btn) return;
 
-    if (location === 'All') {
-        btn.disabled = true;
-        btn.style.backgroundColor = '#ccc';
-        btn.style.cursor = 'not-allowed';
-        btn.title = 'Select a specific location to add a category';
-    } else {
         btn.disabled = false;
         btn.style.backgroundColor = '#007bff';
         btn.style.cursor = 'pointer';
         btn.title = 'Add a new category';
-    }
 }
 
 // Handler for group button clicks
@@ -1054,10 +1039,7 @@ async function refreshInventory() {
     try {
         const newData = await window.fetchInventoryItems();
         if (inventoryTable && newData) {
-            let filteredData = newData;
-            if (window.currentLocation !== 'All') {
-                filteredData = newData.filter(item => item.location === window.currentLocation);
-            }
+            let filteredData = newData.filter(item => item.location === window.currentLocation);
             const displayData = await getDataWithDummyRows(filteredData, window.currentLocation);
             inventoryTable.setData(displayData);
             storeOriginalData(displayData.filter(item => !item.isDummy));
@@ -1159,15 +1141,15 @@ function addInventoryToolbar() {
     locationBar.style.display = 'flex';
     locationBar.style.gap = '10px';
     
-    const locations = ['All', 'Stock', 'Bakers', 'Cooler', 'Freezer', 'Miscellaneous'];
+    const locations = ['Stock', 'Bakers', 'Cooler', 'Freezer', 'Miscellaneous'];
     locations.forEach(loc => {
         const tab = document.createElement('button');
         tab.textContent = loc;
         tab.className = 'location-tab';
         tab.style.padding = '8px 16px';
         tab.style.cursor = 'pointer';
-        tab.style.backgroundColor = loc === 'All' ? '#007bff' : '#f0f0f0';
-        tab.style.color = loc === 'All' ? 'white' : '#333';
+        tab.style.backgroundColor = loc === 'Stock' ? '#007bff' : '#f0f0f0';
+        tab.style.color = loc === 'Stock' ? 'white' : '#333';
         tab.style.border = 'none';
         tab.style.borderRadius = '4px';
         tab.style.transition = 'all 0.2s';
@@ -1181,23 +1163,23 @@ function addInventoryToolbar() {
     }
     
     // Initialize current location (used by other functions)
-    window.currentLocation = 'All';
-	
-	// After setting default location
-	window.currentLocation = 'All';
+    window.currentLocation = 'Stock';
 
-	// Add this line
-	updateAddCategoryButtonState('All');
+	updateAddCategoryButtonState('Stock');
     
     // --- Attach event listeners for toolbar buttons ---
     const saveBtn = document.getElementById('save-inventory');
     if (saveBtn) {
         saveBtn.addEventListener('click', saveAllChanges);
     }
-    
-    const addCategoryBtn = document.getElementById('add-category');
+	
+	const addCategoryBtn = document.getElementById('add-category');
     if (addCategoryBtn) {
-        addCategoryBtn.addEventListener('click', addNewCategory);
+        addCategoryBtn.addEventListener('click', addNewCategory);   // <-- this was missing
+        addCategoryBtn.disabled = false;
+        addCategoryBtn.style.backgroundColor = '#007bff';
+        addCategoryBtn.style.cursor = 'pointer';
+        addCategoryBtn.title = 'Add a new category';
     }
     
     const refreshBtn = document.getElementById('refresh-inventory');
@@ -1324,10 +1306,7 @@ async function switchLocation(location, activeTabElement) {
     
     // Fetch all data and filter
     const allData = await window.fetchInventoryItems();
-    let filteredData = allData;
-    if (location !== 'All') {
-        filteredData = allData.filter(item => item.location === location);
-    }
+    let filteredData = allData.filter(item => item.location === location);
     
     // Add dummy rows for empty categories
     const displayData = await getDataWithDummyRows(filteredData, location);
@@ -1351,10 +1330,6 @@ async function getDataWithDummyRows(realItems, location) {
         return realItems;
     }
 
-    // use the function param, not global
-    if (location === 'All') {
-        return realItems;
-    }
 
     try {
         const { data: categories, error } = await window.supabaseClient
@@ -1415,7 +1390,8 @@ document.addEventListener('DOMContentLoaded', () => {
 // Auto-initialize when page is ready
 function autoInit() {
     if (document.getElementById('example-table')) {
-        initInventoryTable();
+        window.currentLocation = 'Stock';
+		initInventoryTable();
     } else {
         console.warn('Table container #example-table not found in DOM.');
     }
