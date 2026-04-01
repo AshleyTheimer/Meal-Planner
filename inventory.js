@@ -732,8 +732,8 @@ async function addItemToCategory(category) {
         }
     }
     
-    // Add real row
-    inventoryTable.addRow({
+    // Add real row (this returns a Promise that resolves to the new row)
+    const newRow = await inventoryTable.addRow({
         Name: '',
         category: category,
         location: currentLocation,
@@ -749,16 +749,35 @@ async function addItemToCategory(category) {
 
     markAsUnsaved();
 
-    // Scroll to the new row and focus on Name field
+    // Reattach group button listeners after row addition (in case group header refreshed)
+    setTimeout(() => attachGroupButtonListeners(), 100);
+
+    // Move the new row to the top of its category group (above existing items)
+    const allRows = inventoryTable.getRows();
+    let firstRealRowIndex = -1;
+    for (let i = 0; i < allRows.length; i++) {
+        const data = allRows[i].getData();
+        if (!data.isDummy && data.category === category && data.location === currentLocation) {
+            firstRealRowIndex = i;
+            break;
+        }
+    }
+
+    // If there is an existing real row and the new row is not already at that index, move it
+    if (firstRealRowIndex !== -1) {
+        const newRowIndex = allRows.indexOf(newRow);
+        if (newRowIndex !== firstRealRowIndex) {
+            // Move the new row before the first existing row
+            newRow.move(firstRealRowIndex);
+        }
+    }
+
+    // Scroll to and focus the name field of the new row
     setTimeout(() => {
-        const rows = inventoryTable.getRows();
-        if (rows.length > 0) {
-            const newRow = rows[rows.length - 1];
-            newRow.scrollTo();
-            const nameCell = newRow.getCell('Name');
-            if (nameCell) {
-                nameCell.edit();
-            }
+        newRow.scrollTo();
+        const nameCell = newRow.getCell('Name');
+        if (nameCell) {
+            nameCell.edit();
         }
     }, 200);
 }
