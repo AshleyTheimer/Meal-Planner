@@ -400,6 +400,20 @@ function calculateDateRange(currentDate) {
       return [];
     }
   }
+  
+  function pkgsToQty(numContainers, numInContainer, surplus, QtyInPkg) {
+    let packagesAvailable = (numContainers * numInContainer) + surplus;
+    let totalQtyAvailable = packagesAvailable * QtyInPkg;
+    return totalQtyAvailable;
+  }
+  
+  function qtyToPkgs(neededQuantity, numInContainer, qtyInPkg) {
+    let totalPkgs = Math.ceil(neededQuantity / qtyInPkg);
+    let roundUpContainers = Math.ceil(totalPkgs / numInContainer);
+    let fullContainers = Math.floor(totalPkgs / numInContainer);
+    let leftoverPkgs = totalPkgs % numInContainer;
+    return { fullContainers, leftoverPkgs, roundUpContainers };
+  }
 
   /**
    * Calculate needed quantities (total needed minus what's in inventory)
@@ -409,13 +423,14 @@ function calculateDateRange(currentDate) {
     const inventoryMap = new Map();
     inventory.forEach(item => {
       // Calculate total available quantity
-      let packagesAvailable = (item.NumUnits * item.NumInUnit) + item.SurplusPkgs;
-      let totalQtyAvailable = packagesAvailable * item.QtyInPkg;
+      let totalQtyAvailable = pkgsToQty(item.NumUnits, item.NumInUnit, item.SurplusPkgs, item.QtyInPkg);
 
       inventoryMap.set(item.IngredientID, {
         available: totalQtyAvailable,
         minQty: item.MinQty,
-        unit: item.Unit
+        unit: item.Unit,
+        NumInUnit: item.NumInUnit,
+        QtyInPkg: item.QtyInPkg
       });
     });
 
@@ -424,17 +439,24 @@ function calculateDateRange(currentDate) {
       let neededQuantity = ingredient.totalQuantity;
       let currentStock = 0;
       let usableStock = 0;
+      let suggestedQuantity = 0;
 
       if (inventory) {
         currentStock = inventory.available;
         usableStock = currentStock - Math.max(0, inventory.minQty);
         neededQuantity = Math.max(0, ingredient.totalQuantity - usableStock);
+        suggestedQuantity = qtyToPkgs(
+          neededQuantity,
+          inventory.NumInUnit,
+          inventory.QtyInPkg
+        );
       }
 
       return {
         ...ingredient,
         currentStock,
         neededQuantity,
+        suggestedQuantity,
         needsPurchase: neededQuantity > 0,
         status: neededQuantity === 0 ? 'In Stock' :
           (currentStock > 0 ? 'Partial' : 'Out of Stock')
@@ -487,17 +509,19 @@ function calculateDateRange(currentDate) {
 
     // Flatten the categorized ingredients
     Object.entries(ingredientData.ingredients).forEach(([category, ingredients]) => {
+      console.log(ingredient.suggestedQuantity);
+          console.log(ingredient.neededQuantity);
       if (ingredients.length === 0) return;
 
       shoppingList.push(`\n=== ${category} ===`);
-
+      
       ingredients.forEach(ingredient => {
         if (ingredient.needsPurchase) {
           shoppingList.push(
             `${ingredient.ingredientName}: ${ingredient.neededQuantity.toFixed(2)} ${ingredient.unit} ` +
-            `(Need ${ingredient.neededQuantity.toFixed(2)}, Have ${ingredient.currentStock.toFixed(2)})`
+            `(Need ${ingredient.neededQuantity.toFixed(2)}, Have ${ingredient.currentStock.toFixed(2)}) `
           );
-
+          
           // List which recipes this is for
           ingredient.recipes.forEach(recipe => {
             const dateStr = recipe.date.toLocaleDateString();
@@ -845,10 +869,9 @@ window.updateInventoryItem = async function(itemId, updates) {
         // Always update LastUpdate
         updateData.LastUpdate = new Date().toISOString().split('T')[0];
         
-        // Handle category update
-        // database.js – inside updateInventoryItem()
+       // database.js – inside updateInventoryItem()
 		if (updates.category) {
-			const location = updates.location;   // location must be provided
+			let location = updates.location;   // location must be provided
 			if (!location) {
 				// Fallback: fetch the item's current location
 				const { data: currentItem } = await window.supabaseClient
