@@ -46,7 +46,44 @@ document.addEventListener('DOMContentLoaded', function () {
   // ===============================
   // SHOPPING LIST FUNCTIONALITY
   // ===============================
+  async function getIngredientTotalsForDateRange(currentDate = new Date()) {
+    const dateRange = calculateDateRange(currentDate);
+    console.log(
+      `Fetching ingredients for ${dateRange.start.toLocaleDateString()} to ${dateRange.end.toLocaleDateString()}`
+    );
 
+    const meals = await fetchMealsInDateRange(dateRange);
+    if (meals.length === 0) {
+      return {
+        ingredientTotals: [],
+        meals,
+        dateRange
+      };
+    }
+
+    const recipeIds = [...new Set(meals.map(m => m.RecipeID))];
+    const recipesWithIngredients = await fetchRecipesWithIngredients(recipeIds);
+    const ingredientTotals = calculateIngredientTotals(meals, recipesWithIngredients);
+
+    return {
+      ingredientTotals,
+      meals,
+      dateRange
+    };
+  }
+  
+  async function getNeededIngredientsFromTotals(ingredientTotals) {
+    const currentInventory = await fetchCurrentInventory();
+    const neededIngredients = calculateNeededQuantities(ingredientTotals, currentInventory);
+    const organizedIngredients = await organizeByCategory(neededIngredients);
+
+    return {
+      neededIngredients,
+      organizedIngredients
+    };
+  }
+  
+  
   /**
    * Get all ingredients needed for meals from current week through Tuesday
    * Orders on Monday, needs list for Wednesday grocery run
@@ -55,58 +92,36 @@ document.addEventListener('DOMContentLoaded', function () {
    */
   window.getCurrentWeekIngredients = async function (currentDate = new Date()) {
     try {
-      // Calculate the date range (current week through Tuesday)
-      const dateRange = calculateDateRange(currentDate);
-      console.log(`Fetching ingredients for ${dateRange.start.toLocaleDateString()} to ${dateRange.end.toLocaleDateString()}`);
-
-      // Get all meals in this date range
-      const meals = await fetchMealsInDateRange(dateRange);
-
+      const { ingredientTotals, meals, dateRange } = await getIngredientTotalsForDateRange(currentDate);
       if (meals.length === 0) {
         console.log('No meals found for this period');
         return {
           ingredients: [],
           summary: {
             totalMeals: 0,
-            dateRange: dateRange,
+            dateRange,
             generatedDate: new Date().toISOString()
           }
         };
       }
 
-      // Get recipes and their ingredients
-      const recipeIds = [...new Set(meals.map(m => m.RecipeID))];
-      const recipesWithIngredients = await fetchRecipesWithIngredients(recipeIds);
-
-      // Calculate ingredient totals
-      const ingredientTotals = calculateIngredientTotals(meals, recipesWithIngredients);
-
-      // Get current inventory to show what's needed vs what's in stock
-      const currentInventory = await fetchCurrentInventory();
-
-      // Calculate needed quantities (accounting for inventory)
-      const neededIngredients = calculateNeededQuantities(ingredientTotals, currentInventory);
-
-      // Sort and organize by category
-      const organizedIngredients = await organizeByCategory(neededIngredients);
-
+      const { neededIngredients, organizedIngredients } = await getNeededIngredientsFromTotals(ingredientTotals);
       return {
         ingredients: organizedIngredients,
         summary: {
           totalMeals: meals.length,
-          dateRange: dateRange,
+          dateRange,
           generatedDate: new Date().toISOString(),
           totalIngredients: neededIngredients.length,
           itemsToPurchase: neededIngredients.filter(i => i.needsPurchase).length
         }
       };
-
     } catch (error) {
       console.error('Error getting current week ingredients:', error);
       throw error;
     }
   };
-
+  
  /**
  * Calculate date range for grocery list - planning one week ahead
  * She orders Monday, needs groceries for the following week (Wednesday through next Tuesday)
@@ -147,9 +162,7 @@ function calculateDateRange(currentDate) {
   return { start: startDate, end: endDate };
 }
 
-  /**
-   * Fetch all meals (breakfast, lunch, dinner) within date range
-   */
+  // Fetch all meals (breakfast, lunch, dinner) within date range
   async function fetchMealsInDateRange(dateRange) {
     const meals = [];
     const currentDate = new Date(dateRange.start);
@@ -194,9 +207,6 @@ function calculateDateRange(currentDate) {
     return meals;
   }
 
-  /**
-   * Fetch breakfast for a specific day
-   */
   async function fetchBreakfastForDay(dayID) {
   try {
     const { data, error } = await supabaseClient
@@ -226,9 +236,6 @@ function calculateDateRange(currentDate) {
   }
 }
 
-  /**
-   * Fetch lunch and dinner for a specific day
-   */
   async function fetchLunchDinnerForDay(month, day) {
     try {
       const { data, error } = await window.supabaseClient
@@ -261,9 +268,7 @@ function calculateDateRange(currentDate) {
     }
   }
 
-  /**
-   * Fetch recipes with their ingredients
-   */
+  // Fetch recipes with their ingredients
   async function fetchRecipesWithIngredients(recipeIds) {
   if (recipeIds.length === 0) return {};
 
@@ -314,9 +319,7 @@ function calculateDateRange(currentDate) {
   }
 }
 
-  /**
-   * Calculate total quantities needed for each ingredient
-   */
+  // Calculate total quantities needed for each ingredient
   function calculateIngredientTotals(meals, recipesWithIngredients) {
     const ingredientMap = new Map();
 
@@ -364,9 +367,7 @@ function calculateDateRange(currentDate) {
     return Array.from(ingredientMap.values());
   }
 
-  /**
-   * Fetch current inventory levels
-   */
+  // Fetch current inventory levels
   async function fetchCurrentInventory() {
     try {
       const { data, error } = await window.supabaseClient
@@ -416,9 +417,7 @@ function calculateDateRange(currentDate) {
     return { fullContainers, leftoverPkgs, roundUpContainers };
   }
 
-  /**
-   * Calculate needed quantities (total needed minus what's in inventory)
-   */
+  // Calculate needed quantities (total needed minus what's in inventory)
   function calculateNeededQuantities(ingredientTotals, inventory) {
     // Create a map of current inventory by ingredient
     const inventoryMap = new Map();
@@ -464,6 +463,103 @@ function calculateDateRange(currentDate) {
       };
     });
   }
+  
+  // Use this function to take out WIL out of inventory
+  window.takeOutInventory = async function(currentDate = new Date()) {
+    try {
+      const { ingredientTotals } = await getIngredientTotalsForDateRange(currentDate);
+      if (!ingredientTotals.length) {
+        console.log("No ingredients to delete.");
+        return;
+      }
+
+      const inventory = await fetchCurrentInventory();
+      const inventoryMap = new Map();
+      inventory.forEach(item => {
+        inventoryMap.set(item.IngredientID, item);
+      });
+
+      for (const ingredient of ingredientTotals) {
+        const invItem = inventoryMap.get(ingredient.ingredientId);
+        if (!invItem) continue;
+
+        const usedQty = ingredient.totalQuantity;
+        console.log("usedQty: ", usedQty);
+        let currentQty = pkgsToQty(invItem.NumUnits, invItem.NumInUnit, invItem.SurplusPkgs, invItem.QtyInPkg);
+        console.log("currentQty: ", currentQty);
+        let newQty = Math.max(0, currentQty - usedQty);
+        console.log("newQty: ", newQty);
+        const { fullContainers, leftoverPkgs } = qtyToPkgs(newQty, invItem.NumInUnit, invItem.QtyInPkg);
+        console.log("fullContainers: ", fullContainers);
+        console.log("leftoverPkgs: ", leftoverPkgs);
+        await window.supabaseClient
+          .from('INVENTORY_ITEMS')
+          .update({
+            NumUnits: fullContainers,
+            SurplusPkgs: leftoverPkgs,
+            LastUpdate: new Date().toISOString().split('T')[0]
+          })
+          .eq('ItemID', invItem.ItemID);
+      }
+      console.log("Inventory updated!");
+    } catch (error) {
+      console.error("Error consuming inventory:", error);
+    }
+  };
+  // use: await window.takeOutInventory()
+  
+  // Use this function to enter WIL into inventory
+  window.enterGroceriesIntoInventory = async function(currentDate = new Date()) {
+    try {
+      const { ingredientTotals } = await getIngredientTotalsForDateRange(currentDate);
+      if (!ingredientTotals.length) {
+        console.log("No ingredients to add.");
+        return;
+      }
+
+      const inventory = await fetchCurrentInventory();
+      const inventoryMap = new Map();
+      inventory.forEach(item => {
+        inventoryMap.set(item.IngredientID, item);
+      });
+
+      for (const ingredient of ingredientTotals) {
+        const invItem = inventoryMap.get(ingredient.ingredientId);
+        if (!invItem) continue;
+
+        const usedQty = ingredient.totalQuantity;
+        console.log("usedQty: ", usedQty);
+
+        let currentQty = pkgsToQty(invItem.NumUnits, invItem.NumInUnit, invItem.SurplusPkgs, invItem.QtyInPkg);
+        let usableStock = currentQty - Math.max(0, invItem.MinQty * invItem.QtyInPkg);
+        let neededQuantity = Math.max(0, usedQty - usableStock);
+
+        if (neededQuantity > 0) {
+          console.log("currentQty: ", currentQty);
+          console.log("neededQuantity: ", neededQuantity);
+
+          let newQty = neededQuantity + currentQty;
+          console.log("newQty: ", newQty);
+
+          const { roundUpContainers } = qtyToPkgs(newQty, invItem.NumInUnit, invItem.QtyInPkg);
+          console.log("roundUpContainers: ", roundUpContainers);
+
+          await window.supabaseClient
+            .from('INVENTORY_ITEMS')
+            .update({
+              NumUnits: roundUpContainers,
+              LastUpdate: new Date().toISOString().split('T')[0]
+            })
+            .eq('ItemID', invItem.ItemID);
+
+          console.log("Inventory updated!");
+        }
+      } // end for loop
+    } catch (error) {
+      console.error("Error entering inventory:", error);
+    }
+  };
+  // use: await window.enterGroceriesIntoInventory()
 
   /**
    * Organize ingredients by category
@@ -486,12 +582,12 @@ function calculateDateRange(currentDate) {
       categories.forEach(cat => {
         organized[cat.Name] = [];
       });
-      organized['Uncategorized'] = [];
+      organized.Uncategorized = [];
 
       // Group ingredients (you may want to enhance this by joining with INVENTORY_ITEMS)
       ingredients.forEach(ingredient => {
         // For now, put all in uncategorized
-        organized['Uncategorized'].push(ingredient);
+        organized.Uncategorized.push(ingredient);
       });
 
       return organized;
@@ -542,94 +638,94 @@ function calculateDateRange(currentDate) {
   //  return shoppingList.join('\n');
   //};
 
-  /**
-   * Generate and display shopping list
-   */
-  window.generateShoppingList = async function () {
-    try {
-      const shoppingData = await window.getCurrentWeekIngredients();
-
-      if (Object.keys(shoppingData.ingredients).length === 0 ||
-        (shoppingData.ingredients.Uncategorized?.length === 0 &&
-          Object.keys(shoppingData.ingredients).every(key => shoppingData.ingredients[key]?.length === 0))) {
-        alert('No meals scheduled for the upcoming period. Please add meals to your calendar first.');
-        return;
-      }
-
-      const formattedList = window.formatShoppingList(shoppingData);
-      showShoppingListModal(formattedList, shoppingData);
-
-      return shoppingData;
-
-    } catch (error) {
-      console.error('Error generating shopping list:', error);
-      alert('Error generating shopping list. Check console for details.');
-    }
-  };
+  ///**
+  // * Generate and display shopping list
+  // */
+  //window.generateShoppingList = async function () {
+  //  try {
+  //    const shoppingData = await window.getCurrentWeekIngredients();
+//
+  //    if (Object.keys(shoppingData.ingredients).length === 0 ||
+  //      (shoppingData.ingredients.Uncategorized?.length === 0 &&
+  //        Object.keys(shoppingData.ingredients).every(key => shoppingData.ingredients[key]?.length === 0))) {
+  //      alert('No meals scheduled for the upcoming period. Please add meals to your calendar first.');
+  //      return;
+  //    }
+//
+  //    const formattedList = window.formatShoppingList(shoppingData);
+  //    showShoppingListModal(formattedList, shoppingData);
+//
+  //    return shoppingData;
+//
+  //  } catch (error) {
+  //    console.error('Error generating shopping list:', error);
+  //    alert('Error generating shopping list. Check console for details.');
+  //  }
+  //};
 
   /**
    * Display shopping list in a modal
    */
-  function showShoppingListModal(shoppingListText, shoppingData) {
-    // Create modal if it doesn't exist
-    let modal = document.getElementById('shoppingListModal');
-    if (!modal) {
-      modal = document.createElement('div');
-      modal.id = 'shoppingListModal';
-      modal.className = 'modal';
-      modal.innerHTML = `
-        <div class="modal-content" style="width: 90%; max-width: 1000px; max-height: 80vh;">
-          <span class="close">&times;</span>
-          <h2>Shopping List</h2>
-          <div style="margin-bottom: 10px;">
-            <button id="printShoppingList" class="btn btn-primary">Print</button>
-            <button id="exportShoppingList" class="btn btn-secondary">Export as Text</button>
-            <button id="closeShoppingList" class="btn btn-secondary">Close</button>
-          </div>
-          <pre id="shoppingListContent" style="white-space: pre-wrap; font-family: monospace; max-height: 60vh; overflow: auto; background: #f5f5f5; padding: 15px; border-radius: 5px;"></pre>
-        </div>
-      `;
-      document.body.appendChild(modal);
-
-      // Add close handlers
-      modal.querySelector('.close').onclick = () => modal.style.display = 'none';
-      modal.querySelector('#closeShoppingList').onclick = () => modal.style.display = 'none';
-      modal.querySelector('#printShoppingList').onclick = () => {
-        const printContent = document.getElementById('shoppingListContent').innerText;
-        const printWindow = window.open('', '_blank');
-        printWindow.document.write(`
-          <html>
-            <head>
-              <title>Shopping List - ${new Date().toLocaleDateString()}</title>
-              <style>
-                body { font-family: monospace; padding: 20px; }
-                pre { white-space: pre-wrap; }
-              </style>
-            </head>
-            <body><pre>${printContent}</pre></body>
-          </html>
-        `);
-        printWindow.document.close();
-        printWindow.print();
-      };
-      
-      modal.querySelector('#exportShoppingList').onclick = () => {
-        const content = document.getElementById('shoppingListContent').innerText;
-        const blob = new Blob([content], { type: 'text/plain' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `shopping-list-${new Date().toISOString().split('T')[0]}.txt`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      };
-    }
-
-    document.getElementById('shoppingListContent').textContent = shoppingListText;
-    modal.style.display = 'block';
-  }
+  //function showShoppingListModal(shoppingListText, shoppingData) {
+  //  // Create modal if it doesn't exist
+  //  let modal = document.getElementById('shoppingListModal');
+  //  if (!modal) {
+  //    modal = document.createElement('div');
+  //    modal.id = 'shoppingListModal';
+  //    modal.className = 'modal';
+  //    modal.innerHTML = `
+  //      <div class="modal-content" style="width: 90%; max-width: 1000px; max-height: 80vh;">
+  //        <span class="close">&times;</span>
+  //        <h2>Shopping List</h2>
+  //        <div style="margin-bottom: 10px;">
+  //          <button id="printShoppingList" class="btn btn-primary">Print</button>
+  //          <button id="exportShoppingList" class="btn btn-secondary">Export as Text</button>
+  //          <button id="closeShoppingList" class="btn btn-secondary">Close</button>
+  //        </div>
+  //        <pre id="shoppingListContent" style="white-space: pre-wrap; font-family: monospace; max-height: 60vh; overflow: auto; background: #f5f5f5; padding: 15px; border-radius: 5px;"></pre>
+  //      </div>
+  //    `;
+  //    document.body.appendChild(modal);
+//
+  //    // Add close handlers
+  //    modal.querySelector('.close').onclick = () => modal.style.display = 'none';
+  //    modal.querySelector('#closeShoppingList').onclick = () => modal.style.display = 'none';
+  //    modal.querySelector('#printShoppingList').onclick = () => {
+  //      const printContent = document.getElementById('shoppingListContent').innerText;
+  //      const printWindow = window.open('', '_blank');
+  //      printWindow.document.write(`
+  //        <html>
+  //          <head>
+  //            <title>Shopping List - ${new Date().toLocaleDateString()}</title>
+  //            <style>
+  //              body { font-family: monospace; padding: 20px; }
+  //              pre { white-space: pre-wrap; }
+  //            </style>
+  //          </head>
+  //          <body><pre>${printContent}</pre></body>
+  //        </html>
+  //      `);
+  //      printWindow.document.close();
+  //      printWindow.print();
+  //    };
+  //    
+  //    modal.querySelector('#exportShoppingList').onclick = () => {
+  //      const content = document.getElementById('shoppingListContent').innerText;
+  //      const blob = new Blob([content], { type: 'text/plain' });
+  //      const url = URL.createObjectURL(blob);
+  //      const a = document.createElement('a');
+  //      a.href = url;
+  //      a.download = `shopping-list-${new Date().toISOString().split('T')[0]}.txt`;
+  //      document.body.appendChild(a);
+  //      a.click();
+  //      document.body.removeChild(a);
+  //      URL.revokeObjectURL(url);
+  //    };
+  //  }
+//
+  //  document.getElementById('shoppingListContent').textContent = shoppingListText;
+  //  modal.style.display = 'block';
+  //}
   
   // Add this to your database.js to handle cross-page communication
 window.refreshGroceryList = function() {
