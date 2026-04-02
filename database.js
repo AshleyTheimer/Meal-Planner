@@ -407,6 +407,7 @@ function calculateDateRange(currentDate) {
     return totalQtyAvailable;
   }
   
+  // Calculate total available quantity for a single item
   function qtyToPkgs(neededQuantity, numInContainer, qtyInPkg) {
     let totalPkgs = Math.ceil(neededQuantity / qtyInPkg);
     let roundUpContainers = Math.ceil(totalPkgs / numInContainer);
@@ -501,45 +502,45 @@ function calculateDateRange(currentDate) {
     }
   }
 
-  /**
-   * Format ingredients for display (creates a shopping list)
-   */
-  window.formatShoppingList = function (ingredientData) {
-    const shoppingList = [];
-
-    // Flatten the categorized ingredients
-    Object.entries(ingredientData.ingredients).forEach(([category, ingredients]) => {
-      console.log(ingredient.suggestedQuantity);
-          console.log(ingredient.neededQuantity);
-      if (ingredients.length === 0) return;
-
-      shoppingList.push(`\n=== ${category} ===`);
-      
-      ingredients.forEach(ingredient => {
-        if (ingredient.needsPurchase) {
-          shoppingList.push(
-            `${ingredient.ingredientName}: ${ingredient.neededQuantity.toFixed(2)} ${ingredient.unit} ` +
-            `(Need ${ingredient.neededQuantity.toFixed(2)}, Have ${ingredient.currentStock.toFixed(2)}) `
-          );
-          
-          // List which recipes this is for
-          ingredient.recipes.forEach(recipe => {
-            const dateStr = recipe.date.toLocaleDateString();
-            shoppingList.push(`  └─ ${recipe.recipeName} (${recipe.mealType}, ${dateStr}): ${recipe.quantity.toFixed(2)} ${ingredient.unit}`);
-          });
-        }
-      });
-    });
-
-    // Add summary
-    shoppingList.unshift('\n=== SHOPPING LIST ===');
-    shoppingList.unshift(`Generated: ${new Date().toLocaleString()}`);
-    shoppingList.unshift(`Period: ${ingredientData.summary.dateRange.start.toLocaleDateString()} - ${ingredientData.summary.dateRange.end.toLocaleDateString()}`);
-    shoppingList.unshift(`Total Meals: ${ingredientData.summary.totalMeals}`);
-    shoppingList.unshift(`Items to Purchase: ${ingredientData.summary.itemsToPurchase}`);
-
-    return shoppingList.join('\n');
-  };
+  ///**
+  // * Format ingredients for display (creates a shopping list)
+  // */
+  //window.formatShoppingList = function (ingredientData) {
+  //  const shoppingList = [];
+//
+  //  // Flatten the categorized ingredients
+  //  Object.entries(ingredientData.ingredients).forEach(([category, ingredients]) => {
+  //    console.log(ingredient.suggestedQuantity);
+  //        console.log(ingredient.neededQuantity);
+  //    if (ingredients.length === 0) return;
+//
+  //    shoppingList.push(`\n=== ${category} ===`);
+  //    
+  //    ingredients.forEach(ingredient => {
+  //      if (ingredient.needsPurchase) {
+  //        shoppingList.push(
+  //          `${ingredient.ingredientName}: ${ingredient.neededQuantity.toFixed(2)} ${ingredient.unit} ` +
+  //          `(Need ${ingredient.neededQuantity.toFixed(2)}, Have ${ingredient.currentStock.toFixed(2)}) `
+  //        );
+  //        
+  //        // List which recipes this is for
+  //        ingredient.recipes.forEach(recipe => {
+  //          const dateStr = recipe.date.toLocaleDateString();
+  //          shoppingList.push(`  └─ ${recipe.recipeName} (${recipe.mealType}, ${dateStr}): ${recipe.quantity.toFixed(2)} ${ingredient.unit}`);
+  //        });
+  //      }
+  //    });
+  //  });
+//
+  //  // Add summary
+  //  shoppingList.unshift('\n=== SHOPPING LIST ===');
+  //  shoppingList.unshift(`Generated: ${new Date().toLocaleString()}`);
+  //  shoppingList.unshift(`Period: ${ingredientData.summary.dateRange.start.toLocaleDateString()} - ${ingredientData.summary.dateRange.end.toLocaleDateString()}`);
+  //  shoppingList.unshift(`Total Meals: ${ingredientData.summary.totalMeals}`);
+  //  shoppingList.unshift(`Items to Purchase: ${ingredientData.summary.itemsToPurchase}`);
+//
+  //  return shoppingList.join('\n');
+  //};
 
   /**
    * Generate and display shopping list

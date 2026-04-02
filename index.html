@@ -213,20 +213,22 @@
 					html += `
 					  <div class="grocery-item ${statusClass}">
 						<strong>${ingredient.ingredientName}</strong>: 
-						${ingredient.neededQuantity.toFixed(2)} ${ingredient.unit}
 						${ingredient.suggestedQuantity ? 
-						  `(Suggest ${ingredient.suggestedQuantity.fullContainers} Full Containers and ${ingredient.suggestedQuantity.leftoverPkgs} leftover packages or ${ingredient.suggestedQuantity.roundUpContainers} Full Containers)` 
-						  : ''
-						}
-						${ingredient.currentStock > 0 ? 
-						  ` (Have: ${ingredient.currentStock.toFixed(2)} ${ingredient.unit})` 
-						  : ''
+						  `Buy ${ingredient.suggestedQuantity.roundUpContainers} Full Containers` 
+						  : '(Add item to inventory)'
 						}
 					`;
+					html += `<div class="recipe-detail">
+						(Uses: ${ingredient.neededQuantity.toFixed(2)} ${ingredient.unit},
+						${ingredient.currentStock > 0 ? 
+						  ` Have: ${ingredient.currentStock.toFixed(2)} ${ingredient.unit})` 
+						  : ')'
+						}
+					</div>`;
 					
 					// Show recipe details
 					if (ingredient.recipes && ingredient.recipes.length > 0) {
-						html += `<div class="recipe-detail">📖 Used in: `;
+						html += `<div class="recipe-detail">Used in: `;
 						const uniqueRecipes = [...new Map(ingredient.recipes.map(r => [r.recipeId, r])).values()];
 						html += uniqueRecipes.map(r => r.recipeName).join(', ');
 						html += `</div>`;
