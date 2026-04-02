@@ -601,7 +601,8 @@ async function populateCalendar() {
   try {
     calendar.getEvents().forEach(e => e.remove());
     const sections = await loadMenuSections();
-    const year = new Date().getFullYear();
+    const currentViewDate = calendar.getDate();
+    const year = currentViewDate.getFullYear();
 
     sections.forEach(section => {
       const meal = section.MealTime.toLowerCase();
