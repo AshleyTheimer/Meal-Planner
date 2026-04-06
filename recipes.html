@@ -566,6 +566,20 @@ async function get_recipe_ingredients_nutrition(recipeID) {
 
 		list.innerHTML = items;
 	}
+	
+	const params = new URLSearchParams(window.location.search);
+	const recipeName = params.get("recipe");
+
+	if (recipeName) {
+		openRecipeWhenReady(recipeName);
+	}
+
+	function openRecipeByName(name) {
+		const recipe = allRecipes.find(r => r.Name === name);
+		if (recipe) {
+			openRecipeModal(recipe);
+		}
+	}
 
 </script>
 

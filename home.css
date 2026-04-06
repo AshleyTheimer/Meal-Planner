@@ -29,3 +29,18 @@ button:not(.refresh-btn) {
 .main-grid > div {
     padding: 3%; /* slightly larger than original layout */
 }
+
+.todo-item {
+  padding: 8px;
+  margin: 4px 0;
+  background: white;
+  border-radius: 6px;
+}
+
+.todo-item.clickable {
+  cursor: pointer;
+}
+
+.todo-item.clickable:hover {
+  background: #f0f0f0;
+}

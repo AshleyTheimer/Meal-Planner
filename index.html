@@ -451,8 +451,141 @@
 			});
 		}
 		
+		// ============================
+		// To Do List
+		// ============================
+		
+		window.generateToDoToday = async function() {
+			const container = document.getElementById("todoContent");
+			if (!container) return;
+
+			container.innerHTML = '<div class="loading">Loading To Do...</div>';
+
+			try {
+			const { data, error } = await window.supabaseClient
+				.from("SAVED_MEAL_PLANS")
+					.select(`
+						Date,
+						RECIPES(
+							RecipeID,
+							Name,
+							RECIPE_INGREDIENTS(
+								INGREDIENTS(
+									Name,
+									PrepAdvance
+								)
+							)
+						)
+					`);
+
+			if (error) {
+				console.error("Supabase error:", error);
+				throw error;
+			}
+
+			console.log("ToDo DATA:", data);
+
+			renderToDo(data);
+
+		} catch (err) {
+			console.error(err);
+			container.innerHTML = '<div class="loading" style="color:red;">Error loading To Do</div>';
+		}
+	};
+	
+	function renderToDo(data) {
+  const container = document.getElementById("todoContent");
+
+  const today = new Date();
+  today.setHours(0,0,0,0);
+
+  let pulls = [];
+  let todaysRecipes = [];
+
+  data.forEach(entry => {
+    if (!entry.RECIPES) return;
+
+    const recipeDate = new Date(entry.Date);
+    recipeDate.setHours(0,0,0,0);
+
+    // Today's recipes
+    if (recipeDate.getTime() === today.getTime()) {
+      todaysRecipes.push(entry.RECIPES);
+    }
+
+    // Pull logic
+    entry.RECIPES.RECIPE_INGREDIENTS?.forEach(ri => {
+      const ing = ri.INGREDIENTS;
+      const prep = ing?.PrepAdvance || 0;
+
+      const pullDate = new Date(recipeDate);
+      pullDate.setDate(pullDate.getDate() - prep);
+
+      if (pullDate.getTime() === today.getTime()) {
+        pulls.push({
+          ingredient: ing.Name,
+          recipe: entry.RECIPES.Name
+        });
+      }
+    });
+  });
+
+  // =========================
+  // BUILD HTML (same style as grocery)
+  // =========================
+
+  let html = "";
+
+  // 🔹 Pull Today Section
+  html += `
+    <div class="grocery-category">Pull Today</div>
+  `;
+
+  if (pulls.length === 0) {
+    html += `<div class="loading">Nothing to pull today</div>`;
+  } else {
+    pulls.forEach(p => {
+      html += `
+        <div class="grocery-item">
+          ${p.ingredient}
+          <div class="recipe-detail">(for ${p.recipe})</div>
+        </div>
+      `;
+    });
+  }
+
+  // 🔹 Today's Recipes Section
+  html += `
+    <div class="grocery-category" style="margin-top:15px;">Today's Recipes</div>
+  `;
+
+  if (todaysRecipes.length === 0) {
+    html += `<div class="loading">No recipes today</div>`;
+  } else {
+    todaysRecipes.forEach(r => {
+      html += `
+        <div class="grocery-item" style="display:flex; justify-content:space-between; align-items:center;">
+          <span>${r.Name}</span>
+          <button onclick="goToRecipe('${encodeURIComponent(r.Name)}')">
+            View Recipe
+          </button>
+        </div>
+      `;
+    });
+  }
+
+  container.innerHTML = html;
+}
+
+window.goToRecipe = function(name) {
+  window.location.href = `recipes.html?recipe=${name}`;
+};
+
+
 		
 	</script>
+	
+	<script src="home.js"></script>
 </head>
 
 <body>
@@ -468,6 +601,9 @@
 
 		<div id="tright">
 			<h2>To Do Today</h2>
+			<div id="todoContent">
+				<div class="loading">Loading To Do...</div>
+			</div>
 		</div>
 
 		<div id="bleft">
