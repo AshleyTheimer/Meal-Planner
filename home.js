@@ -7,11 +7,12 @@ async function loadToDoToday() {
     .select(`
       Date,
       RECIPES(
+		RecipeID,
         Name,
         RECIPE_INGREDIENTS(
+		PrepAdvance,
           INGREDIENTS(
-            Name,
-            PrepAdvance
+            Name
           )
         )
       )

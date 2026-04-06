@@ -465,21 +465,30 @@
 			container.innerHTML = '<div class="loading">Loading To Do...</div>';
 
 			try {
-			const { data, error } = await window.supabaseClient
-				.from("SAVED_MEAL_PLANS")
+			
+				const today = new Date();
+				const month = today.getMonth() + 1;
+				const day = today.getDate();
+
+				const { data, error } = await supabaseClient
+					.from("MENU_SECTION")
 					.select(`
-						Date,
-						RECIPES(
-							RecipeID,
-							Name,
-							RECIPE_INGREDIENTS(
-							PrepAdvance,
-								INGREDIENTS(
-									Name
+						MealTime,
+						Month,
+						Day,
+						MENU_ITEMS(
+							RECIPES(
+								Name,
+								RECIPE_INGREDIENTS(
+									PrepAdvance,
+									INGREDIENTS(Name)
 								)
 							)
 						)
-					`);
+					`)
+					.eq("Month", month)
+					.eq("Day", day)
+					.in("MealTime", ["Lunch", "Dinner"]);
 
 			if (error) {
 				console.error("Supabase error:", error);
@@ -506,18 +515,22 @@
   let todaysRecipes = [];
 
   data.forEach(entry => {
-    if (!entry.RECIPES) return;
+	entry.MENU_ITEMS?.forEach(item => {
+		const recipe = item.RECIPES;
+		if (!recipe) return;
 
-    const recipeDate = new Date(entry.Date);
+    const recipeDate = new Date();
+	recipeDate.setMonth(entry.Month - 1);
+	recipeDate.setDate(entry.Day);
     recipeDate.setHours(0,0,0,0);
 
     // Today's recipes
     if (recipeDate.getTime() === today.getTime()) {
-      todaysRecipes.push(entry.RECIPES);
+      todaysRecipes.push(recipe);
     }
 
     // Pull logic
-    entry.RECIPES.RECIPE_INGREDIENTS?.forEach(ri => {
+    recipe.RECIPE_INGREDIENTS?.forEach(ri => {
       const ing = ri.INGREDIENTS;
       const prep = ri?.PrepAdvance || 0;   // ri is RECIPE_INGREDIENTS
 
@@ -527,11 +540,12 @@
       if (pullDate.getTime() === today.getTime()) {
         pulls.push({
           ingredient: ing.Name,
-          recipe: entry.RECIPES.Name
+          recipe: recipe.Name    // entry.RECIPES.Name
         });
       }
     });
   });
+ });
 
   // =========================
   // BUILD HTML (same style as grocery)
