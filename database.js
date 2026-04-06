@@ -952,78 +952,68 @@ window.updateInventoryItem = async function(itemId, updates) {
     }
     
     try {
-        // Prepare update data - map frontend fields to database fields
+        // Prepare update data – map frontend fields to database fields
         const updateData = {};
         
         if (updates.NumUnits !== undefined) updateData.NumUnits = Number(updates.NumUnits);
         if (updates.SurplusPkgs !== undefined) updateData.SurplusPkgs = Number(updates.SurplusPkgs);
         if (updates.QtyInPkgs !== undefined) updateData.QtyInPkg = Number(updates.QtyInPkgs);
-        if (updates.UnitType !== undefined) updateData.Unit = updates.UnitType;  // Map UnitType to Unit
+        if (updates.UnitType !== undefined) updateData.Unit = updates.UnitType;
         if (updates.MinQty !== undefined) updateData.MinQty = Number(updates.MinQty);
         if (updates.NumInUnit !== undefined) updateData.NumInUnit = Number(updates.NumInUnit);
-        if (updates.location !== undefined) updateData.Location = updates.location; // ← Add this line
+        if (updates.location !== undefined) updateData.Location = updates.location;
         
         // Always update LastUpdate
         updateData.LastUpdate = new Date().toISOString().split('T')[0];
         
-       // database.js – inside updateInventoryItem()
-		if (updates.category) {
-			let location = updates.location;   // location must be provided
-			if (!location) {
-				// Fallback: fetch the item's current location
-				const { data: currentItem } = await window.supabaseClient
-					.from('INVENTORY_ITEMS')
-					.select('Location')
-					.eq('ItemID', itemId)
-					.single();
-				if (currentItem) location = currentItem.Location;
-			}
-
-			const { data: category } = await window.supabaseClient
-				.from('INVENTORY_CATEGORIES')
-				.select('CatID')
-				.eq('Name', updates.category)
-				.eq('DefaultLocation', location)   // ← use location
-				.single();
-
-			if (category) {
-				updateData.CatID = category.CatID;
-			} else {
-				// Create new category for this location
-				const { data: newCategory, error: catError } = await window.supabaseClient
-					.from('INVENTORY_CATEGORIES')
-					.insert([{ Name: updates.category, DefaultLocation: location }])
-					.select()
-					.single();
-				if (catError) {
-					console.error('Error creating category:', catError);
-					return { success: false, error: catError.message };
-				}
-				updateData.CatID = newCategory.CatID;
-			}
-		}
+        // 🟢 Handle category change (same as before)
+        if (updates.category) {
+            let location = updates.location;
+            if (!location) {
+                const { data: currentItem } = await window.supabaseClient
+                    .from('INVENTORY_ITEMS')
+                    .select('Location')
+                    .eq('ItemID', itemId)
+                    .single();
+                if (currentItem) location = currentItem.Location;
+            }
+            const { data: category } = await window.supabaseClient
+                .from('INVENTORY_CATEGORIES')
+                .select('CatID')
+                .eq('Name', updates.category)
+                .eq('DefaultLocation', location)
+                .single();
+            if (category) {
+                updateData.CatID = category.CatID;
+            } else {
+                const { data: newCategory, error: catError } = await window.supabaseClient
+                    .from('INVENTORY_CATEGORIES')
+                    .insert([{ Name: updates.category, DefaultLocation: location }])
+                    .select()
+                    .single();
+                if (catError) {
+                    console.error('Error creating category:', catError);
+                    return { success: false, error: catError.message };
+                }
+                updateData.CatID = newCategory.CatID;
+            }
+        }
         
-        // Handle ingredient name update (if needed)
+        // 🟢 Handle ingredient name change → change IngredientID, never rename the ingredient
         if (updates.Name) {
-            // Get current item to get IngredientID
-            const { data: currentItem } = await window.supabaseClient
-                .from('INVENTORY_ITEMS')
+            // Look up the ingredient ID for the new name
+            const { data: ingredient, error: lookupError } = await window.supabaseClient
+                .from('INGREDIENTS')
                 .select('IngredientID')
-                .eq('ItemID', itemId)
+                .eq('Name', updates.Name)
                 .single();
             
-            if (currentItem) {
-                // Update ingredient name
-                const { error: ingredientError } = await window.supabaseClient
-                    .from('INGREDIENTS')
-                    .update({ Name: updates.Name })
-                    .eq('IngredientID', currentItem.IngredientID);
-                
-                if (ingredientError) {
-                    console.error('Error updating ingredient:', ingredientError);
-                    return { success: false, error: ingredientError.message };
-                }
+            if (lookupError || !ingredient) {
+                return { success: false, error: `Ingredient "${updates.Name}" does not exist. Please add it first using the "Add New Ingredient" button.` };
             }
+            
+            // Update the inventory item's IngredientID
+            updateData.IngredientID = ingredient.IngredientID;
         }
         
         // Update inventory item
