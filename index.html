@@ -466,9 +466,39 @@
 
 			try {
 			
-				const today = new Date();
+				/*const today = new Date();
 				const month = today.getMonth() + 1;
-				const day = today.getDate();
+				const day = today.getDate();*/
+
+				/*const { data, error } = await supabaseClient
+					.from("MENU_SECTION")
+					.select(`
+						MealTime,
+						Month,
+						Day,
+						MENU_ITEMS(
+							RECIPES(
+								Name,
+								RECIPE_INGREDIENTS(
+									PrepAdvance,
+									INGREDIENTS(Name)
+								)
+							)
+						)
+					`)
+					.gte("Day", day)
+					.lte("Day", day + 7)
+					.eq("Month", month) */
+					 
+					/*.eq("Month", month)
+					.eq("Day", day) */
+					//.in("MealTime", ["Lunch", "Dinner"]);
+					
+				const today = new Date();
+				today.setHours(0,0,0,0);
+
+				const future = new Date(today);
+				future.setDate(future.getDate() + 7);
 
 				const { data, error } = await supabaseClient
 					.from("MENU_SECTION")
@@ -486,9 +516,7 @@
 							)
 						)
 					`)
-					.eq("Month", month)
-					.eq("Day", day)
-					.in("MealTime", ["Lunch", "Dinner"]);
+				.in("MealTime", ["Lunch", "Dinner"]);
 
 			if (error) {
 				console.error("Supabase error:", error);
@@ -496,8 +524,19 @@
 			}
 
 			console.log("ToDo DATA:", data);
+			
+			const filtered = data.filter(entry => {
+				const d = new Date();
+				d.setFullYear(today.getFullYear());
+				d.setMonth(entry.Month - 1);
+				d.setDate(entry.Day);
+				d.setHours(0,0,0,0);
 
-			renderToDo(data);
+				return d >= today && d <= future;
+			});
+			
+			//renderToDo(data);
+			renderToDo(filtered);
 
 		} catch (err) {
 			console.error(err);
@@ -520,8 +559,9 @@
 		if (!recipe) return;
 
     const recipeDate = new Date();
+	recipeDate.setFullYear(today.getFullYear());
 	recipeDate.setMonth(entry.Month - 1);
-	recipeDate.setDate(entry.Day);
+	recipeDate.setDate(entry.Day);	
     recipeDate.setHours(0,0,0,0);
 
     // Today's recipes
@@ -533,6 +573,8 @@
     recipe.RECIPE_INGREDIENTS?.forEach(ri => {
       const ing = ri.INGREDIENTS;
       const prep = ri?.PrepAdvance || 0;   // ri is RECIPE_INGREDIENTS
+	  
+	  if (prep <= 0) return;
 
       const pullDate = new Date(recipeDate);
       pullDate.setDate(pullDate.getDate() - prep);
@@ -540,7 +582,7 @@
       if (pullDate.getTime() === today.getTime()) {
         pulls.push({
           ingredient: ing.Name,
-          recipe: recipe.Name    // entry.RECIPES.Name
+          recipe: recipe.Name  
         });
       }
     });
@@ -553,7 +595,7 @@
 
   let html = "";
 
-  // 🔹 Pull Today Section
+  // Pull Today Section
   html += `
     <div class="grocery-category">Pull Today</div>
   `;
@@ -571,7 +613,7 @@
     });
   }
 
-  // 🔹 Today's Recipes Section
+  // Today's Recipes Section
   html += `
     <div class="grocery-category" style="margin-top:15px;">Today's Recipes</div>
   `;
@@ -602,7 +644,6 @@ window.goToRecipe = function(name) {
 		
 	</script>
 	
-	<script src="home.js"></script>
 </head>
 
 <body>
@@ -647,7 +688,7 @@ window.goToRecipe = function(name) {
 	<!-- Include database.js with shopping list functions -->
 	<script src="database.js"></script>
 	
-	<!-- Include your calendar script -->
+	<!-- Include calendar script -->
 	<!-- <script src="index.js"></script> -->
 </body>
 </html>
