@@ -12,6 +12,54 @@
 href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css">
 
 <style>
+
+/* ========================= */
+/*      MEAL ROW COLORS      */
+/* ========================= */
+
+.fc-timegrid-slot-lane.breakfast-slot {
+  background-color: #FFF2A6 !important;
+}
+
+.fc-timegrid-slot-lane.lunch-slot {
+  background-color: #BFE4FF !important;
+}
+
+.fc-timegrid-slot-lane.dinner-slot {
+  background-color: #FFD1A6 !important;
+}
+
+/* ========================= */
+/*        GRID LINES         */
+/* ========================= */
+
+/* Horizontal lines */
+.fc-timegrid-slot-lane {
+  box-shadow: inset 0 -1px 0 #bbb;
+}
+
+/* Vertical lines */
+.fc-timegrid-col-bg {
+  box-shadow: inset -1px 0 0 #bbb;
+}
+
+.fc-timegrid-col {
+  position: relative;
+}
+
+/* Forcing vertical lines on top of everything */
+.fc-timegrid-col::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 2px;
+  height: 100%;
+  background-color: rgba(0,0,0,0.12);
+  z-index: 999;
+  pointer-events: none;
+}
+
 .fc-timegrid-event{
   margin-bottom:4px;
   border-radius:6px;

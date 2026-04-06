@@ -145,14 +145,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       calendarEvent.setProp("borderColor", null);
       calendarEvent.setProp("textColor", null); */
 	  
-	  const selectedRecipe = allRecipes.find(r => r.RecipeID == recipeID);
+	  calendarEvent.setProp("backgroundColor", "#ffffff");
+	  calendarEvent.setProp("borderColor", "#ccc");
+	  calendarEvent.setProp("textColor", "#000");
+	  
+	  /*const selectedRecipe = allRecipes.find(r => r.RecipeID == recipeID);
 	  const category = (selectedRecipe?.Category || "").toLowerCase();
 	  const color = categoryColors[category] || null;
 
 	  calendarEvent.setProp("backgroundColor", color);
 	  calendarEvent.setProp("borderColor", color);
 	  calendarEvent.setProp("textColor", "#000");
-	  calendarEvent.setExtendedProp("category", category);
+	  calendarEvent.setExtendedProp("category", category); */
       
       // Update the radio button
       selectedRadio.value = recipeID;
@@ -319,7 +323,15 @@ function initCalendar() {
     datesSet: () => {
       if (populateTimeout) clearTimeout(populateTimeout);
       populateTimeout = setTimeout(() => populateCalendar(), 100);
-    }
+    },
+	
+	slotLaneClassNames: function(arg) {
+		const hour = arg.date.getHours();
+
+		if (hour === 0) return ["breakfast-slot"];
+		if (hour === 1) return ["lunch-slot"];
+		if (hour === 2) return ["dinner-slot"];
+	},
   });
   calendar.render();
 }
@@ -612,23 +624,26 @@ async function populateCalendar() {
         const start = new Date(year, section.Month-1, section.Day, baseHour, index*10);
         const end = new Date(start.getTime() + 600000);
 		
-		const recipeCategory = (item.RECIPES?.Category || "").toLowerCase();
-		const color = categoryColors[recipeCategory] || null;
+		//const recipeCategory = (item.RECIPES?.Category || "").toLowerCase();
+		//const color = categoryColors[recipeCategory] || null;
 
 		calendar.addEvent({
 			id: `${section.SectionID}-${item.RecipeID}`,
 			title: item.RECIPES?.Name || "Unknown",
 			start,
 			end,
-			backgroundColor: color,
-			borderColor: color,
+			backgroundColor: "#ffffff",
+			borderColor: "#ccc",
 			textColor: "#000",
+			//backgroundColor: color,
+			//borderColor: color,
+			//textColor: "#000",
 			extendedProps: { 
 				meal, 
 				RecipeID: item.RecipeID, 
 				SectionID: section.SectionID,
 				isPlaceholder: false,
-				category: recipeCategory
+				//category: recipeCategory
 			}
 		});
 
