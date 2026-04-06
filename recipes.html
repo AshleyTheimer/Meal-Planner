@@ -567,20 +567,41 @@ async function get_recipe_ingredients_nutrition(recipeID) {
 		list.innerHTML = items;
 	}
 	
-	const params = new URLSearchParams(window.location.search);
-	const recipeName = params.get("recipe");
+	// ========== FIX: Handle recipe from URL ==========
+const params = new URLSearchParams(window.location.search);
+const recipeName = params.get("recipe");
 
-	if (recipeName) {
-		openRecipeWhenReady(recipeName);
-	}
-
-	function openRecipeByName(name) {
-		const recipe = allRecipes.find(r => r.Name === name);
-		if (recipe) {
-			openRecipeModal(recipe);
-		}
-	}
-
+if (recipeName) {
+    // Wait for allRecipes to load, then open the recipe
+    const waitForRecipes = setInterval(() => {
+        if (allRecipes.length > 0) {
+            clearInterval(waitForRecipes);
+            const recipe = allRecipes.find(r => r.Name === recipeName);
+            if (recipe) {
+                loadRecipeDetails(recipe.RecipeID);
+                // Also highlight it in the left panel if visible
+                const resultsDiv = document.getElementById("recipeResults");
+                if (resultsDiv) {
+                    Array.from(resultsDiv.children).forEach(div => {
+                        if (div.textContent === recipe.Name) {
+                            div.classList.add("selected");
+                        } else {
+                            div.classList.remove("selected");
+                        }
+                    });
+                }
+                // Update search input
+                const searchInput = document.querySelector(".recipe-input");
+                if (searchInput) searchInput.value = recipe.Name;
+            } else {
+                console.error("Recipe not found:", recipeName);
+                document.getElementById("recipeDisplay").innerHTML = 
+                    '<div style="color:red;">Recipe not found.</div>';
+                document.getElementById("recipeDisplay").style.display = "block";
+            }
+        }
+    }, 100);
+}
 </script>
 
 </body>

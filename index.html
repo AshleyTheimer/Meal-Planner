@@ -350,6 +350,9 @@
 			await loadPeople();
 			await loadSpecialDiets();
 			
+			//load to do today
+			window.generateToDoToday();
+			
 			// for special diets
 			document.getElementById("specialDietsForm").addEventListener("submit", async (e) => {
 			e.preventDefault();
@@ -470,9 +473,9 @@
 							RecipeID,
 							Name,
 							RECIPE_INGREDIENTS(
+							PrepAdvance,
 								INGREDIENTS(
-									Name,
-									PrepAdvance
+									Name
 								)
 							)
 						)
@@ -516,7 +519,7 @@
     // Pull logic
     entry.RECIPES.RECIPE_INGREDIENTS?.forEach(ri => {
       const ing = ri.INGREDIENTS;
-      const prep = ing?.PrepAdvance || 0;
+      const prep = ri?.PrepAdvance || 0;   // ri is RECIPE_INGREDIENTS
 
       const pullDate = new Date(recipeDate);
       pullDate.setDate(pullDate.getDate() - prep);

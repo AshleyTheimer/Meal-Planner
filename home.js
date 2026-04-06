@@ -36,7 +36,7 @@ function processToDoData(data, today) {
 
     recipe?.RECIPE_INGREDIENTS?.forEach(ri => {
       const ingredient = ri.INGREDIENTS;
-      const prepDays = ingredient?.PrepAdvance || 0;
+      const prepDays = ri?.PrepAdvance || 0;
 
       const pullDate = new Date(recipeDate);
       pullDate.setDate(pullDate.getDate() - prepDays);
