@@ -12,11 +12,23 @@ function toTitleCase(str) {
         .join(" ");
 }
 
+function clearIngredientModal() {
+    const form = document.getElementById("ingredientForm");
+    form.reset();
+    document.getElementById("nameSearchUpdate").textContent = "";
+    document.getElementById("nameSearchUpdateSpinner").style.display = "none";
+    document.getElementById("ingredientSearchUpdate").style.display = "none";
+    
+    document.getElementById("yesBtn").onclick = null;
+    document.getElementById("noBtn").onclick = null;
+}
+
 function openModal() {
     document.getElementById("ingredientModal").style.display = "block";
 }
 
 function closeModal() {
+    clearIngredientModal();
     document.getElementById("ingredientModal").style.display = "none";
 }
 
@@ -99,14 +111,33 @@ async function doUSDAQuery(query, searchId) {
             updateEl.textContent = "Nutrition data incomplete. Please enter manually.";
             return;
         }
-
-        document.querySelector('input[name="ingr_amount"]').value = 100;
-        document.querySelector('select[name="ingr-measurement"]').value = "g";
-        document.querySelector("input[name='calories']").value = nutrition.Calories.toFixed(2);
-        document.querySelector("input[name='protein']").value = nutrition.Protein.toFixed(2);
-
-        updateEl.innerHTML = `Ingredient info for <em>"${foodDetails.description}"</em> loaded.`;
-
+        
+        updateEl.innerHTML = `Do you want to use the data for <em>"${foodDetails.description}"</em>?`;
+        
+        const yesBtn = document.getElementById("yesBtn");
+        yesBtn.style.display = "block";
+        yesBtn.onclick = function () {
+            yesBtn.style.display = "none";
+            noBtn.style.display = "none";
+            updateEl.innerHTML = `Ingredient info for <em>"${foodDetails.description}"</em> used.`;
+            document.querySelector('input[name="ingr_amount"]').value = 100;
+            document.querySelector('select[name="ingr-measurement"]').value = "g";
+            document.querySelector('input[name="calories"]').value = nutrition.Calories.toFixed(2);
+            document.querySelector('input[name="protein"]').value = nutrition.Protein.toFixed(2);
+        };
+        
+        const noBtn = document.getElementById("noBtn");
+        noBtn.style.display = "block";
+        noBtn.onclick = function () {
+            yesBtn.style.display = "none";
+            noBtn.style.display = "none";
+            updateEl.textContent = "";
+            document.querySelector('[name="ingr_amount"]').value = "";
+            document.querySelector('[name="ingr-measurement"]').selectedIndex = 0; // "Select"
+            document.querySelector('[name="calories"]').value = 0;
+            document.querySelector('[name="protein"]').value = 0;
+        };
+        
     } catch (err) {
         console.error(err);
         updateEl.textContent = "Unable to retrieve nutrition data.";

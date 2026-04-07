@@ -116,6 +116,10 @@
         @keyframes spin {
             100% { transform: rotate(360deg); }
         }
+        
+        #yesBtn, #noBtn {
+            display: none;
+        }
 
     </style>
     <!-- This is a CDN link to the Supabase JavaScript library -->
@@ -242,6 +246,8 @@
                <span class="spinner"></span> Searching...
             </span>
             <p id=ingredientSearchUpdate></p>
+            <button id="yesBtn" type="button">Yes</button>
+            <button id="noBtn" type="button" style="background-color:crimson">No</button>
             
             <br>
             
