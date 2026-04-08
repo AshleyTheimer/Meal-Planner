@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calendar</title>
+
+<link rel="stylesheet" href="jail.css">
+<link rel="stylesheet" href="nav_bar_style.css">
+
+<link rel="stylesheet"
+href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css">
+
+<style>
+
+/* ========================= */
+/*        BASE FONT          */
+/* ========================= */
+#calendar {
+  font-size: 18px;
+}
+
+/* ========================= */
+/*      MEAL ROW COLORS      */
+/* ========================= */
+.fc-timegrid-slot-lane.breakfast-slot {
+  background-color: #FFF2A6 !important;
+}
+.fc-timegrid-slot-lane.lunch-slot {
+  background-color: #BFE4FF !important;
+}
+.fc-timegrid-slot-lane.dinner-slot {
+  background-color: #FFD1A6 !important;
+}
+
+/* ========================= */
+/*        GRID LINES         */
+/* ========================= */
+.fc-timegrid-slot-lane {
+  box-shadow: inset 0 -1px 0 #bbb;
+}
+.fc-timegrid-col-bg {
+  box-shadow: inset -1px 0 0 #bbb;
+}
+.fc-timegrid-col {
+  position: relative;
+}
+.fc-timegrid-col::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 2px;
+  height: 100%;
+  background-color: rgba(0,0,0,0.12);
+  z-index: 999;
+  pointer-events: none;
+}
+
+/* ========================= */
+/*      TEXT + HEADERS       */
+/* ========================= */
+.fc-toolbar-title {
+  font-size: 26px !important;
+  font-weight: bold;
+}
+.fc-col-header-cell {
+  font-size: 18px;
+  font-weight: bold;
+}
+
+/* LEFT ALIGN MEAL LABELS */
+.fc-timegrid-axis {
+  text-align: left !important;
+}
+.fc-timegrid-slot-label,
+.fc-timegrid-slot-label-cushion {
+  text-align: left !important;
+  justify-content: flex-start !important;
+  padding-left: 10px !important;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+/* ========================= */
+/*        TIME SLOTS         */
+/* ========================= */
+.fc-timegrid-slot {
+  height: 80px !important;
+}
+
+/* Let rows grow taller when needed */
+.fc-timegrid-slot {
+  height: auto !important;
+  min-height: 80px; /* keeps base size */
+}
+
+/* Let the whole row expand */
+.fc-timegrid-slots table tbody tr {
+  height: auto !important;
+}
+
+/* Prevent clipping */
+.fc-timegrid-slot-lane {
+  height: auto !important;
+}
+
+/* ========================= */
+/*         EVENTS            */
+/* ========================= */
+.fc-event-title {
+  font-size: 16px !important;
+  font-weight: 500;
+  white-space: normal !important;
+  overflow-wrap: break-word !important;
+  word-break: normal !important;
+  line-height: 1.3;
+}
+
+/* Allow content to expand */
+.fc-event-main {
+  overflow: visible !important;
+}
+
+/* FIX event sizing */
+.fc-timegrid-event-harness {
+  height: auto !important;
+}
+
+.fc-timegrid-event {
+  margin-bottom: 8px !important;
+  border-radius: 6px;
+  padding: 8px !important;
+  font-size: 16px;
+  min-height: 60px;
+  height: auto !important;
+  display: block !important;
+}
+
+/* ========================= */
+/*        BUTTONS            */
+/* ========================= */
+.fc-button {
+  font-size: 16px !important;
+  padding: 6px 10px !important;
+}
+button {
+  font-size: 16px;
+}
+
+/* ========================= */
+/*        MODAL UI           */
+/* ========================= */
+.changeMenuWindow-content {
+  font-size: 18px;
+}
+
+#mealItemList {
+  font-size: 18px;
+}
+
+#foodSelect,
+#categoryFilter,
+#searchInput {
+  font-size: 16px;
+  padding: 6px;
+}
+
+/* ========================= */
+/*      FOOD LIST ITEMS      */
+/* ========================= */
+.food-option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  margin: 4px 0;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.food-option:hover {
+  background-color: #f5f5f5;
+}
+.food-option.selected {
+  background-color: #e3f2fd;
+  border-left: 3px solid #2196f3;
+}
+.food-option .item-title {
+  flex-grow: 1;
+}
+.food-option .remove-btn {
+  background: none;
+  border: none;
+  font-size: 18px;
+  cursor: pointer;
+  color: #999;
+  padding: 0 4px;
+  margin-left: 8px;
+  border-radius: 4px;
+}
+.food-option .remove-btn:hover {
+  color: #ff4444;
+  background-color: rgba(255, 68, 68, 0.1);
+}
+
+.empty-message {
+  padding: 12px;
+  text-align: center;
+  color: #999;
+  font-style: italic;
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="navbar"></div>
+<script src="nav_bar.js"></script>
+
+<div id="calendarContainer">
+  <div id="calendar"></div>
+</div>
+
+<button id="printCalendar">Print Calendar</button>
+
+<!-- ========================= -->
+<!-- FOOD EDIT MODAL -->
+<!-- ========================= -->
+<div id="foodchangeMenuWindow" class="changeMenuWindow">
+  <div class="changeMenuWindow-content">
+    <span class="close">&times;</span>
+    <h2>Swap Food Items</h2>
+
+    <div class="editor-layout">
+      
+      <div class="meal-items">
+        <h3>Current Items (<span id="editorTitle"></span>)</h3>
+        <div id="mealItemList"></div>
+        <button id="addItem">Add Item</button>
+      </div>
+
+      <div class="search-panel">
+        <h3>Find Replacement</h3>
+
+        <div class="search-row">
+          <input type="text" id="searchInput" placeholder="Search food...">
+
+          <select id="categoryFilter">
+            <option value="all">All</option> 
+            <option value="breakfast">Breakfast</option>
+            <option value="lunch">Lunch</option>
+            <option value="dinner">Dinner</option>
+            <option value="dessert">Dessert</option>
+            <option value="side">Side</option>
+            <option value="drink">Drink</option>
+          </select>
+        </div>
+
+        <div class="search-select">
+          <select id="foodSelect">
+            <option value="">Select a recipe...</option>
+          </select>
+
+          <div id="searchResults"></div>
+        </div>
+
+        <button id="saveMenu">Save</button>
+        <button id="cancelMenu" class="close-modal">Cancel</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ========================= -->
+<!-- LIBRARIES -->
+<!-- ========================= -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+
+<script src="database.js"></script>
+<script src="calendar.js"></script>
+
+</body>
+</html>

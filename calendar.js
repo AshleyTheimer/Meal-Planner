@@ -366,6 +366,9 @@ function initCalendar() {
     slotMinTime: "00:00:00",
     slotMaxTime: "03:00:00",
     slotDuration: "01:00:00",
+	
+	slotEventOverlap: false,
+	
     headerToolbar: {
       left: "prev,next today",
       center: "title",
