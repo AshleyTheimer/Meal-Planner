@@ -57,11 +57,19 @@ function createIngredientModal() {
                 <h3>Add New Ingredient</h3>
                 <form id="ingredientForm">
                     <input name="ingredientName" id="ingredientName" placeholder="Ingredient Name" required>
-                    <button type="button" id="searchUsdaBtn">Search USDA for Nutrition</button>
-                    <span id="nameSearchUpdateSpinner" style="display: none;"><span class="spinner"></span> Searching...</span>
-                    <p id="nameSearchUpdate"></p>
+                    <button type="button" onclick="searchIngredient();">Search USDA for Nutrition</button>
+
+                    <span id="nameSearchUpdateSpinner" style="display: none;">
+                       <span class="spinner"></span> Searching...
+                    </span>
+                    <p id=nameSearchUpdate></p>
+                    <div style="display:flex; gap: 10px;">
+                        <button id="yesBtn" type="button">Yes</button>
+                        <button id="noBtn" type="button" style="background-color:crimson">No</button>
+                    </div>
+
                     <br>
-                    <input type="number" class="amount-input" name="ingr_amount" step="any" placeholder="Amount" required style="width:60px">
+                    <input type="number" class="amount-input" name="ingr_amount" step="any" placeholder="Amount" required style="width:80px">
                     <select name="ingr-measurement" required>
                         <option value="">Select Unit</option>
                         <option value="Package">Package</option>
@@ -81,8 +89,8 @@ function createIngredientModal() {
                         <option value="Piece">Piece</option>
                         <option value="Pinch">Pinch</option>
                     </select>
-                    <input type="number" class="amount-input" name="calories" step="any" placeholder="Calories" required style="width:65px">
-                    <input type="number" class="amount-input" name="protein" step="any" placeholder="Protein(g)" required style="width:75px">
+                    <input type="number" class="amount-input" name="calories" step="any" placeholder="Calories" required style="width:80px">
+                    <input type="number" class="amount-input" name="protein" step="any" placeholder="Protein(g)" required style="width:95px">
                     <p>Not Compatible with These Diets:</p>
                     <input type="checkbox" id="bag" name="Allergen" value=2><label>Finger Food/Bag/Styro</label><br>
                     <input type="checkbox" id="vegan" name="Allergen" value=3><label>Vegan</label><br>
@@ -615,6 +623,12 @@ function ingredientEditor(cell, onRendered, success, cancel) {
         input.focus();
         positionSuggestions();
     });
+    
+    // sees if the ingredient modal is open so the comit isnt confused
+    function isIngredientModalOpen() {
+      const modal = document.getElementById("ingredientModal");
+      return modal && window.getComputedStyle(modal).display !== "none";
+    }
 
     function updateSuggestions(query) {
         suggestions.innerHTML = "";
@@ -640,6 +654,9 @@ function ingredientEditor(cell, onRendered, success, cancel) {
             option.addEventListener("mouseenter", () => option.style.background = "#f0f0f0");
             option.addEventListener("mouseleave", () => option.style.background = "white");
             option.addEventListener("mousedown", (e) => {
+                if (!isIngredientModalOpen) {
+                    
+                }
                 e.preventDefault();
                 isCommitting = true;
                 input.value = match.Name;
@@ -677,6 +694,7 @@ function ingredientEditor(cell, onRendered, success, cancel) {
 
     input.addEventListener("input", () => updateSuggestions(input.value));
     input.addEventListener("blur", () => {
+        if (isIngredientModalOpen) return;
         if (isCommitting) return;
         setTimeout(() => suggestions.style.display = "none", 200);
         const value = input.value.trim();
