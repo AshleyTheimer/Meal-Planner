@@ -237,6 +237,7 @@ let clickedCellInfo = null;
 // Load recipes
 // -----------------------------
 async function loadRecipes(category, dietType){
+    if (category.toLocaleLowerCase() == "all") { category = null};
     const { data, error } = await supabaseClient
         .rpc('get_recipes_by_category_and_diet', {
             p_meal_category: category, // match the function parameter names
