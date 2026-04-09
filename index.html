@@ -550,7 +550,6 @@
 	
 	function renderToDo(data) {
 		const container = document.getElementById("todoContent");
-		console.log("rendering To Do now");
 
 		const today = new Date();
 		today.setHours(0,0,0,0);
@@ -576,7 +575,6 @@
 
 				// Pull logic
 				recipe.RECIPE_INGREDIENTS?.forEach(ri => {
-					console.log("looking for pulls in: ", ri, "prepadvance is: ", ri?.PrepAdvance);
 					const ing = ri.INGREDIENTS;
 					const prep = ri?.PrepAdvance || 0;   // ri is RECIPE_INGREDIENTS
 
@@ -586,7 +584,6 @@
 					pullDate.setDate(pullDate.getDate() - prep);
 
 					if (pullDate.getTime() === today.getTime()) {
-						console.log("pull: ", ing.Name);
 						pulls.push({
 							ingredient: ing.Name,
 							recipe: recipe.Name  
