@@ -24,6 +24,9 @@ td, th { border:1px solid #ccc; padding:6px; vertical-align:top; }
 .meal-L:hover { background-color: #BFE4FF; }
 .meal-D:hover { background-color: #FFD1A6; }
 .displayDiv {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
     cursor: pointer;
     padding: 2px 4px;
     border-radius: 3px;
@@ -38,6 +41,26 @@ td, th { border:1px solid #ccc; padding:6px; vertical-align:top; }
 .food-option { display:flex; justify-content:space-between; margin-bottom:5px; }
 .food-option span { flex:1; }
 .food-option button { margin-left:5px; }
+
+#printPage, #backToCalendar, #addTempDiet {padding: 6px 12px;} 
+
+.deleteBtn, #printPage, #backToCalendar, #addTempDiet {
+    color: white;
+    font: sans-serif;
+    font-size: 14px;
+    cursor: pointer;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+}
+    
+#addTempDiet, #printPage {background-color: #27AE60;}
+
+.deleteBtn {
+    background: crimson;
+    max-height: fit-content;
+    }
+
+#addTempDiet {margin: 6px;}
 
 .top-bar {
     display: flex;
@@ -87,25 +110,10 @@ td, th { border:1px solid #ccc; padding:6px; vertical-align:top; }
     
 <div class="top-bar">
     <button id="backToCalendar" style="
-        color: white;
-        font: sans-serif;
-        padding: 6px 12px;
-        font-size: 14px;
-        cursor: pointer;
-        border: 1px solid #ccc;
-        border-radius: 4px;
         background-color: #2C3E50;
     ">Back to Calendar</button>
 
 	<button id="printPage" style="
-		color: white;
-		font: sans-serif;
-		padding: 6px 12px;
-		font-size: 14px;
-		cursor: pointer;
-		border: 1px solid #ccc;
-		border-radius: 4px;
-		background-color: #27AE60;
 		margin-left: 10px;
 	">Print</button>
 </div>
@@ -591,6 +599,7 @@ function renderTempDietCell(dietCell, dietId, name, servings) {
     displayDiv.textContent = `${name} (${servings} servings)`;
 
     const deleteBtn = document.createElement("button");
+    deleteBtn.className = "deleteBtn";
     deleteBtn.textContent = "×";
     deleteBtn.style.marginLeft = "8px";
 
@@ -646,8 +655,8 @@ function renderTempDietCell(dietCell, dietId, name, servings) {
         servingsInput.addEventListener("keypress", save);
     };
 
+    displayDiv.appendChild(deleteBtn);
     dietCell.appendChild(displayDiv);
-    dietCell.appendChild(deleteBtn);
 }
 
     
