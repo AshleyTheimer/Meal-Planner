@@ -117,6 +117,21 @@
         #yesBtn, #noBtn {
             display: none;
         }
+		
+		/* Back Button */
+		
+		.back-btn {
+			background-color: #444;
+			color: white;
+			border: none;
+			padding: 8px 12px;
+			border-radius: 6px;
+			cursor: pointer;
+		}
+
+		.back-btn:hover {
+			background-color: #222;
+		}
 
     </style>
     <!-- This is a CDN link to the Supabase JavaScript library -->
@@ -155,8 +170,11 @@
 <body>
 	<div id="navbar"></div>
 	<script src="nav_bar.js"></script>
-
-    
+	
+	<div style="margin: 15px;">
+		<button onclick="history.back()">← Back to Recipes</button>
+	</div>
+  
 <form id="recipeForm">
     <h2>Enter a Recipe</h2>
     <input name="recipeName" id="recipeName" placeholder="Recipe Name" required>

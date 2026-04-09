@@ -120,6 +120,21 @@
         #yesBtn, #noBtn {
             display: none;
         }
+		
+		/* Back Button */
+		
+		.back-btn {
+			background-color: #444;
+			color: white;
+			border: none;
+			padding: 8px 12px;
+			border-radius: 6px;
+			cursor: pointer;
+		}
+
+		.back-btn:hover {
+			background-color: #222;
+		}
 
     </style>
     <!-- This is a CDN link to the Supabase JavaScript library -->
@@ -176,6 +191,9 @@
 
 <!-- A predictive textbox to help select what recipe to edit-->
 <div>
+	<div style="margin: 15px;">
+		<button onclick="history.back()">← Back to Recipes</button>
+	</div>
 
 	<div>
     <h2>Select the recipe you wish to edit:</h2>
