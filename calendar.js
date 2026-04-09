@@ -723,15 +723,24 @@ async function ensureSection(date, meal) {
 // LOAD BREAKFAST
 // ===============================
 
-function getDateOfWeek(dayID) {
+function getDateOfWeek(dayID, weekOffset = 0) {
   const now = new Date();
+
+  // Start from this week's Monday
   const monday = new Date(now);
-  const diff = now.getDay() === 0 ? -6 : 1 - now.getDay();
-  monday.setDate(now.getDate() + diff);
-  const target = new Date(monday);
-  target.setDate(monday.getDate() + dayID);
-  return target;
+  const diff = monday.getDay() === 0 ? -6 : 1 - monday.getDay(); // Monday = 0
+  monday.setDate(monday.getDate() + diff);
+
+  // Add week offset first
+  monday.setDate(monday.getDate() + weekOffset * 7);
+
+  // Then add the day in the week
+  monday.setDate(monday.getDate() + dayID);
+
+  return monday;
 }
+
+
 
 async function loadBreakfastSections() {
   const { data, error } = await supabaseClient
@@ -744,26 +753,34 @@ async function loadBreakfastSections() {
         RECIPES(Name, Category)
       )
     `)
-    .eq("Category","Breakfast");
+    .eq("Category", "Breakfast");
 
   if (error) { 
     console.error("Error loading breakfast:", error); 
     return []; 
   }
 
-  return data.map(plan => {
-    const date = getDateOfWeek(plan.DayID);
-    return {
-      SectionID: `breakfast-${plan.DietSectionID}`,
-      Day: date.getDate(),
-      Month: date.getMonth() + 1,
-      MealTime: "Breakfast",
-      MENU_ITEMS: plan.SAVED_SECTIONS.map(item => ({
-        RecipeID: item.RecipeID,
-        RECIPES: { Name: item.RECIPES?.Name || "Unknown" }
-      }))
-    };
+  const weeksToLoad = 6;
+  const result = [];
+
+  data.forEach(plan => {
+    for (let week = 0; week < weeksToLoad; week++) {
+      const date = getDateOfWeek(plan.DayID, week); // Modified function below
+      result.push({
+        SectionID: `breakfast-${plan.DietSectionID}-week${week}`,
+        Day: date.getDate(),
+        Month: date.getMonth() + 1,
+        Year: date.getFullYear(),
+        MealTime: "Breakfast",
+        MENU_ITEMS: plan.SAVED_SECTIONS.map(item => ({
+          RecipeID: item.RecipeID,
+          RECIPES: { Name: item.RECIPES?.Name || "Unknown" }
+        }))
+      });
+    }
   });
+
+  return result;
 }
 
 // ===============================
