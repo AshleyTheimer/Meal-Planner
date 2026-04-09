@@ -17,6 +17,29 @@ const AVAILABLE_UNITS = [
 // Global ingredient list (all ingredients from INGREDIENTS table)
 let allIngredients = [];
 
+// Global category options for the current location
+let currentCategoryOptions = [];
+
+// Fetch categories for a given location and update the global list
+async function loadCategoriesForLocation(location) {
+    try {
+        const { data, error } = await window.supabaseClient
+            .from('INVENTORY_CATEGORIES')
+            .select('Name')
+            .eq('DefaultLocation', location)
+            .order('Name');
+        if (error) throw error;
+        currentCategoryOptions = data.map(cat => cat.Name);
+        // Ensure there's always at least "Uncategorized" as fallback
+        if (!currentCategoryOptions.includes('Uncategorized')) {
+            currentCategoryOptions.unshift('Uncategorized');
+        }
+    } catch (err) {
+        console.error('Error loading categories:', err);
+        currentCategoryOptions = ['Uncategorized'];
+    }
+}
+
 // ===============================
 // MODAL FOR ADDING NEW INGREDIENT
 // ===============================
@@ -759,6 +782,7 @@ async function addNewCategory() {
             .select()
             .single();
         if (error) throw error;
+		await loadCategoriesForLocation(window.currentLocation);
         alert(`Category "${trimmedName}" created in ${location}!`);
         if (hasUnsavedChanges || checkForUnsavedChanges()) {
             const choice = confirm("You have unsaved changes.\n\nPress OK to save and refresh.\nPress Cancel to refresh without saving.");
@@ -993,6 +1017,7 @@ async function switchLocation(location, activeTabElement) {
         activeTabElement.style.color = 'white';
     }
     window.currentLocation = location;
+	await loadCategoriesForLocation(location);
     const allData = await window.fetchInventoryItems();
     let filteredData = allData.filter(item => item.location === location);
     const displayData = await getDataWithDummyRows(filteredData, location);
@@ -1018,6 +1043,7 @@ async function initInventoryTable() {
         const inventoryData = await window.fetchInventoryItems();
         console.log(`Loaded ${inventoryData.length} inventory items`);
         window.currentLocation = window.currentLocation || 'Stock';
+		await loadCategoriesForLocation(window.currentLocation);
         let filteredData = inventoryData.filter(item => item.location === window.currentLocation);
         const displayData = await getDataWithDummyRows(filteredData, window.currentLocation);
         storeOriginalData(displayData.filter(item => !item.isDummy));
@@ -1048,7 +1074,7 @@ async function initInventoryTable() {
             height: "500px",
             columns: [
                 { title: "Name", field: "Name", editor: ingredientEditor, validator: "required", width: 180 },
-                { title: "Category", field: "category", editor: "input", width: 120, editable: true },
+                { title: "Category", field: "category", editor: "select", editorParams: { values: currentCategoryOptions, allowEmpty: false }, width: 120, editable: true },
                 { title: "Unit", field: "UnitType", editor: "select", editorParams: { values: AVAILABLE_UNITS, allowEmpty: false }, width: 100, formatter: (cell) => cell.getValue() || "Package" },
                 { title: "Full Containers", field: "NumUnits", editor: "number", validator: ["required", "numeric", "min:0"], width: 140, headerTooltip: "Number of full containers/boxes that contain packages of ingredients" },
                 { title: "#Pkgs in Container", field: "NumInUnit", editor: "number", validator: ["numeric", "min:0"], width: 165, headerTooltip: "Number of packages in a container (e.g., 24 cans per case)" },
