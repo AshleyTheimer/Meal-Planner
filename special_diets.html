@@ -10,8 +10,25 @@
 <style>
 table { border-collapse: collapse; width:100%; }
 td, th { border:1px solid #ccc; padding:6px; vertical-align:top; }
-.meal-line { cursor:pointer; display:inline; margin-right:5px; }
-.meal-line:hover { background:#eee; }
+.meal-line {
+    cursor: pointer;
+    display: block;
+    margin-bottom: 4px;
+    padding: 2px 4px;
+    border-radius: 3px;
+    /*transition: background 0.2s;*/
+}
+
+/* Hover colors by category */
+.meal-B:hover { background-color: #FFF2A6; }
+.meal-L:hover { background-color: #BFE4FF; }
+.meal-D:hover { background-color: #FFD1A6; }
+.displayDiv {
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 3px;
+}
+.displayDiv:hover { background-color: #bbbbbb; }
 
 .changeMenuWindow { display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
     background:white; border:1px solid #ccc; padding:20px; z-index:1000; width:700px; max-height:80vh; overflow-y:auto; }
@@ -24,7 +41,7 @@ td, th { border:1px solid #ccc; padding:6px; vertical-align:top; }
 
 .top-bar {
     display: flex;
-    justify-content: space-between; /* pushes the buttons apart */
+    justify-content: space-between;
     align-items: center;
     margin: 10px 0;
 }
@@ -108,6 +125,10 @@ td, th { border:1px solid #ccc; padding:6px; vertical-align:top; }
     </thead>
     <tbody></tbody>
 </table>
+    
+<div style="margin-bottom: 10px;">
+    <button id="addTempDiet">Add Temporary Diet</button>
+</div>
 
 <!-- Modal -->
 <!--
@@ -252,77 +273,119 @@ function filterRecipes(searchText) {
 // -----------------------------
 // Load meal table
 // -----------------------------
-async function loadMealTable(){
+// -----------------------------
+// Load meal table
+// -----------------------------
+async function loadMealTable() {
     const { data, error } = await supabaseClient.from("SAVED_MEAL_PLANS")
         .select(`
             DietSectionID,
             Category,
             DayID,
-            DIET_TYPES(Name, CurrentServings),
+            DIET_TYPES(DietID, Name, CurrentServings, is_temp),
             SAVED_SECTIONS(
                 RECIPES(Name, RecipeID)
             )
         `);
 
-    if(error) return console.error(error);
+    if (error) return console.error(error);
 
     const tableData = {};
-    data.forEach(row=>{
-        if(
-			!row.DIET_TYPES || 
-			row.DIET_TYPES.CurrentServings <= 0 ||
-			row.DIET_TYPES.Name == "Regular"
-		) return;
+
+    data.forEach(row => {
+        if (!row.DIET_TYPES || row.DIET_TYPES.CurrentServings <= 0 || row.DIET_TYPES.Name === "Regular") return;
 
         const diet = row.DIET_TYPES.Name;
         const day = row.DayID;
+
         let category = row.Category;
-        if(category==="Lunch") category="L";
-        if(category==="Dinner") category="D";
-        if(category==="Breakfast") category="B";
+        if (category === "Lunch") category = "L";
+        if (category === "Dinner") category = "D";
+        if (category === "Breakfast") category = "B";
 
         const recipes = Array.isArray(row.SAVED_SECTIONS)
-            ? row.SAVED_SECTIONS.map(s=>s.RECIPES?.Name).filter(Boolean)
+            ? row.SAVED_SECTIONS.map(s => s.RECIPES?.Name).filter(Boolean)
             : [];
 
-        if(!tableData[diet]) tableData[diet]={};
-        if(!tableData[diet][day]) tableData[diet][day]={};
-        if(!tableData[diet][day][category]) tableData[diet][day][category]={
-            recipes: [],
-            sectionId: row.DietSectionID,
-            recipeIds: row.SAVED_SECTIONS?.map(s=>s.RECIPES?.RecipeID) || []
-        };
+        if (!tableData[diet]) tableData[diet] = {};
+        if (!tableData[diet][day]) tableData[diet][day] = {};
 
-        tableData[diet][day][category].recipes.push(...recipes.map((name,i)=>({name,id:row.SAVED_SECTIONS[i].RECIPES.RecipeID})));
+        if (!tableData[diet][day][category]) {
+            tableData[diet][day][category] = {
+                recipes: [],
+                sectionId: row.DietSectionID,
+                recipeIds: row.SAVED_SECTIONS?.map(s => s.RECIPES?.RecipeID) || [],
+                isTemp: row.DIET_TYPES.is_temp,
+                dietId: row.DIET_TYPES.DietID,
+                servings: row.DIET_TYPES.CurrentServings
+            };
+        }
+
+        tableData[diet][day][category].recipes.push(
+            ...recipes.map((name, i) => ({
+                name,
+                id: row.SAVED_SECTIONS[i].RECIPES.RecipeID
+            }))
+        );
     });
 
     const tbody = document.querySelector("#mealTable tbody");
-    tbody.innerHTML="";
+    tbody.innerHTML = "";
 
-    Object.entries(tableData).forEach(([diet, days])=>{
+    Object.entries(tableData).forEach(([diet, days]) => {
         const tr = document.createElement("tr");
+
         const dietCell = document.createElement("td");
-        dietCell.textContent=diet;
+
+        // detect temp
+        let isTempDiet = false;
+        let sampleDay = Object.values(days)[0];
+
+        for (let cat of ["B","L","D"]) {
+            if (sampleDay[cat]?.isTemp) {
+                isTempDiet = true;
+                break;
+            }
+        }
+
+        if (isTempDiet) {
+            const sectionSample = sampleDay["B"] || sampleDay["L"] || sampleDay["D"];
+
+            renderTempDietCell(
+                dietCell,
+                sectionSample.dietId,
+                diet,
+                sectionSample.servings || 1
+            );
+        } else {
+            dietCell.textContent = diet;
+        }
+
         tr.appendChild(dietCell);
 
-        for(let i=0;i<7;i++){
+        // days
+        for (let i = 0; i < 7; i++) {
             const td = document.createElement("td");
 
-            if(days[i]){
-                ["B","L","D"].forEach(cat=>{
-                    if(days[i][cat]){
+            if (days[i]) {
+                ["B","L","D"].forEach(cat => {
+                    if (days[i][cat]) {
                         const section = days[i][cat];
+
                         const line = document.createElement("div");
-                        line.className="meal-line";
-                        line.dataset.sectionId=section.sectionId;
-                        line.dataset.recipeIds=section.recipeIds.join(",");
-                        line.textContent=`(${cat}): ${section.recipes.map(r=>r.name).join(", ")}`;
+                        line.className = `meal-line meal-${cat}`;
+                        line.dataset.sectionId = section.sectionId;
+                        line.dataset.recipeIds = section.recipeIds.join(",");
+                        line.textContent = `(${cat}): ${section.recipes.map(r => r.name).join(", ")}`;
+
                         td.appendChild(line);
                     }
                 });
             }
+
             tr.appendChild(td);
         }
+
         tbody.appendChild(tr);
     });
 }
@@ -443,6 +506,153 @@ document.getElementById("addItem").addEventListener("click", async ()=>{
 (async ()=>{
     await loadMealTable();
 })();
+    
+    
+document.getElementById("addTempDiet").addEventListener("click", () => {
+    const tbody = document.querySelector("#mealTable tbody");
+    const tr = document.createElement("tr");
+
+    const nameCell = document.createElement("td");
+
+    const nameInput = document.createElement("input");
+    nameInput.placeholder = "Temporary Diet Name";
+
+    const servingsInput = document.createElement("input");
+    servingsInput.type = "number";
+    servingsInput.min = 1;
+    servingsInput.placeholder = "Servings";
+    servingsInput.style.width = "60px";
+    servingsInput.style.display = "block";
+    servingsInput.style.marginTop = "5px";
+
+    nameCell.appendChild(nameInput);
+    nameCell.appendChild(servingsInput);
+    tr.appendChild(nameCell);
+
+    for (let i = 0; i < 7; i++) {
+        const td = document.createElement("td");
+        tr.appendChild(td);
+    }
+
+    tbody.appendChild(tr);
+    nameInput.focus();
+
+    const submitDiet = async (e) => {
+        if (e.key !== "Enter") return;
+
+        const dietName = nameInput.value.trim();
+        const servings = parseInt(servingsInput.value, 10);
+
+        if (!dietName || !servings) return;
+
+        const { data: diet, error } = await supabaseClient
+            .from("DIET_TYPES")
+            .insert([{
+                Name: dietName,
+                CurrentServings: servings,
+                is_temp: true
+            }])
+            .select()
+            .single();
+
+        if (error) return alert(error.message);
+
+        const categories = ["Lunch","Dinner"];
+        const days = [0,1,2,3,4,5,6];
+
+        const inserts = [];
+        days.forEach(day => {
+            categories.forEach(cat => {
+                inserts.push({
+                    DietID: diet.DietID,
+                    Category: cat,
+                    DayID: day
+                });
+            });
+        });
+
+        await supabaseClient.from("SAVED_MEAL_PLANS").insert(inserts);
+        
+        await loadMealTable();
+
+        renderTempDietCell(nameCell, diet.DietID, dietName, servings);
+    };
+
+    nameInput.addEventListener("keypress", submitDiet);
+    servingsInput.addEventListener("keypress", submitDiet);
+});
+    
+function renderTempDietCell(dietCell, dietId, name, servings) {
+    dietCell.innerHTML = "";
+
+    const displayDiv = document.createElement("div");
+    displayDiv.className = "displayDiv";
+    displayDiv.style.cursor = "pointer";
+    displayDiv.textContent = `${name} (${servings} servings)`;
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.textContent = "×";
+    deleteBtn.style.marginLeft = "8px";
+
+    deleteBtn.onclick = async () => {
+        const { error } = await supabaseClient
+            .from("DIET_TYPES")
+            .delete()
+            .eq("DietID", dietId);
+
+        if (error) {
+            console.error(error);
+            alert("Error deleting temp diet");
+            return;
+        }
+
+        await loadMealTable();
+    };
+
+    // click to edit
+    displayDiv.onclick = () => {
+        dietCell.innerHTML = "";
+
+        const nameInput = document.createElement("input");
+        nameInput.value = name;
+
+        const servingsInput = document.createElement("input");
+        servingsInput.type = "number";
+        servingsInput.value = servings;
+        servingsInput.min = 1;
+        servingsInput.style.width = "60px";
+        servingsInput.style.display = "block";
+        servingsInput.style.marginTop = "5px";
+
+        dietCell.appendChild(nameInput);
+        dietCell.appendChild(servingsInput);
+
+        nameInput.focus();
+
+        const save = async (e) => {
+            if (e.key === "Enter" && nameInput.value.trim() && servingsInput.value) {
+                const newName = nameInput.value.trim();
+                const newServings = parseInt(servingsInput.value, 10);
+
+                await supabaseClient.from("DIET_TYPES")
+                    .update({ Name: newName, CurrentServings: newServings })
+                    .eq("DietID", dietId);
+
+                renderTempDietCell(dietCell, dietId, newName, newServings);
+            }
+        };
+
+        nameInput.addEventListener("keypress", save);
+        servingsInput.addEventListener("keypress", save);
+    };
+
+    dietCell.appendChild(displayDiv);
+    dietCell.appendChild(deleteBtn);
+}
+
+    
+    
+    
 </script>
 
 </body>
