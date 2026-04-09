@@ -33,9 +33,25 @@ td, th { border:1px solid #ccc; padding:6px; vertical-align:top; }
 }
 .displayDiv:hover { background-color: #bbbbbb; }
 
-.changeMenuWindow { display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
-    background:white; border:1px solid #ccc; padding:20px; z-index:1000; width:700px; max-height:80vh; overflow-y:auto; }
-.changeMenuWindow-content { display:flex; gap:20px; }
+.changeMenuWindow {
+    display:none; 
+    position:fixed; 
+    top:50%; 
+    left:50%; 
+    transform:translate(-50%,-50%);
+    background:white; 
+    border:1px solid #ccc; 
+    padding:20px; 
+    z-index:1000; 
+    width:700px; 
+    max-height:80vh; 
+    overflow-y:auto; 
+}
+    
+.changeMenuWindow-content { 
+    display:flex; 
+    gap:20px; 
+    }
 .close { cursor:pointer; float:right; font-weight:bold; }
 .meal-items, .search-panel { flex:1; }
 .food-option { display:flex; justify-content:space-between; margin-bottom:5px; }
@@ -138,34 +154,13 @@ td, th { border:1px solid #ccc; padding:6px; vertical-align:top; }
     <button id="addTempDiet">Add Temporary Diet</button>
 </div>
 
-<!-- Modal -->
-<!--
-<div id="foodchangeMenuWindow" class="changeMenuWindow">
-    <div class="changeMenuWindow-content">
-        <span class="close">&times;</span>
-        <div class="meal-items">
-            <h3>Current Items (<span id="editorTitle"></span>)</h3>
-            <div id="mealItemList"></div>
-        </div>
-        <div class="search-panel">
-            <h3>Find Replacement / Add New</h3>
-            <input type="text" id="searchInput" placeholder="Search food...">
-            <select id="foodSelect"><option value="">Select a recipe...</option></select>
-            <div style="margin-top:10px;">
-                <button id="swapItem">Swap Selected</button>
-                <button id="addItem">Add Item</button>
-            </div>
-        </div>
-    </div>
-</div>
--->
 <!-- ========================= -->
 <!-- FOOD EDIT MODAL -->
 <!-- ========================= -->
 <div id="foodchangeMenuWindow" class="changeMenuWindow">
     <div class="changeMenuWindow-content">
         <span class="close">&times;</span>
-        <h2 id="swap-label">Swap Food Items</h2>
+        <h2 id="swap-label" style="margin: 0px">Swap Food Items</h2>
         <div class="editor-layout">
             <div class="meal-items">
                 <h3>Current Items</h3>
@@ -189,17 +184,14 @@ td, th { border:1px solid #ccc; padding:6px; vertical-align:top; }
                 </div>
                 <div class="search-select">
                     <select id="foodSelect">
-                    <option value="">Select a recipe...</option>
+                        <option value="">Select a recipe...</option>
                     </select>
+                    <div id="dropdownContainer" class="dropdown">
+                        <div id="dropdownList" class="dropdown-list"></div>
+                    </div>
 
                     <div id="searchResults"></div>
-                    <div style="margin-top:10px;">
-                        <button id="swapItem">Swap Selected</button>
-                        <button id="addItem">Add Item</button>
-                    </div>
                 </div>
-                <button id="saveMenu">Save</button>
-                <button id="cancelMenu" class="close-modal">Cancel</button>
             </div>
         </div>
     </div>
@@ -257,28 +249,44 @@ async function loadRecipes(category, dietType){
 }
     
 function filterRecipes(searchText) {
-    const select = document.getElementById("foodSelect");
-    select.innerHTML = '<option value="">Select a recipe...</option>';
+    const list = document.getElementById("dropdownList");
+    const dropdown = document.getElementById("foodSelect");
+    list.innerHTML = "";
 
     const filtered = allRecipes.filter(r =>
         r.name.toLowerCase().includes(searchText.toLowerCase())
     );
 
+    if (filtered.length === 0) {
+        list.style.display = "none";
+        return;
+    }
+
     filtered.forEach(r => {
-        const opt = document.createElement("option");
-        opt.value = r.recipeid;
-        opt.textContent = r.name;
-        select.appendChild(opt);
+        const div = document.createElement("div");
+        div.className = "dropdown-item";
+        div.textContent = r.name;
+
+        div.onclick = () => {
+            document.getElementById("foodSelect").value = r.recipeid;
+            dropdown.options[dropdown.selectedIndex].text = r.name;
+            list.style.display = "none";
+            document.getElementById("searchInput").value = "";
+            addSelectedItem();
+
+            // store selected recipe ID
+            list.dataset.selectedId = r.recipeid;
+        };
+
+        list.appendChild(div);
     });
 
-    if (filtered.length === 0) {
-        const opt = document.createElement("option");
-        opt.textContent = "No results found";
-        opt.disabled = true;
-        select.appendChild(opt);
-    }
+    list.style.display = "block";
 }
 
+document.querySelector("#mealTable tbody").addEventListener("click", e => {
+    console.log("clicked:", e.target);
+});
 // -----------------------------
 // Load meal table
 // -----------------------------
@@ -439,12 +447,13 @@ document.querySelector("#mealTable tbody").addEventListener("click", async e=>{
     categoryFilter.value = mealCategory;
     if (categoryFilter) {
         categoryFilter.onchange = async () => {
-        await loadRecipes(categoryFilter.value, dietType);
+            await loadRecipes(categoryFilter.value, dietType);
 
-        const searchText = document.getElementById("searchInput").value;
-        filterRecipes(searchText);
-    };
+            const searchText = document.getElementById("searchInput").value;
+            filterRecipes(searchText);
+        };
     }
+    
     document.getElementById("searchInput").addEventListener("input", function () {
         filterRecipes(this.value);
     });
@@ -498,19 +507,61 @@ document.querySelector("#mealTable tbody").addEventListener("click", async e=>{
 // -----------------------------
 // Add recipe
 // -----------------------------
-document.getElementById("addItem").addEventListener("click", async ()=>{
+document.getElementById("foodSelect").addEventListener("change", async function() {
+    addSelectedItem();
+});
+                                                       
+async function addSelectedItem() {
     const newRecipeId = document.getElementById("foodSelect").value;
     if(!newRecipeId || !currentSectionId) return alert("Select a recipe!");
 
     try{
         await supabaseClient.from("SAVED_SECTIONS")
             .insert([{DietSectionID: currentSectionId, RecipeID: newRecipeId}]);
-
-        modal.style.display="none";
+        
+        const select = document.getElementById("foodSelect");
+        const recipeName = select.options[select.selectedIndex].text;
+        addMealItemToList(recipeName, newRecipeId);
+        select.value = "";
+        
         await loadMealTable();
-        alert("Recipe added!");
     } catch(err){ console.error(err); alert("Error adding"); }
-});
+};
+
+function addMealItemToList(name, recipeId) {
+    const list = document.getElementById("mealItemList");
+
+    const div = document.createElement("div");
+    div.className = "food-option";
+    div.style.backgroundColor = "#FFF2A6";
+    setTimeout(() => div.style.backgroundColor = "", 1000);
+
+    const span = document.createElement("span");
+    span.textContent = name;
+
+    const btn = document.createElement("button");
+    btn.textContent = "×";
+
+    btn.onclick = async () => {
+        try {
+            await supabaseClient.from("SAVED_SECTIONS")
+                .delete()
+                .eq("DietSectionID", currentSectionId)
+                .eq("RecipeID", recipeId);
+
+            div.remove();
+
+            await loadMealTable();
+        } catch (err) {
+            console.error(err);
+            alert("Error deleting recipe");
+        }
+    };
+
+    div.appendChild(span);
+    div.appendChild(btn);
+    list.appendChild(div);
+}    
 
 // -----------------------------
 // Init

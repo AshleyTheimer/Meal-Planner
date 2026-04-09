@@ -114,6 +114,21 @@ href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css">
   color: #999;
   font-style: italic;
 }
+
+.changeMenuWindow {
+    display:none; 
+    position:fixed; 
+    top:50%; 
+    left:50%; 
+    transform:translate(-50%,-50%);
+    background:white; 
+    border:1px solid #ccc; 
+    padding:20px; 
+    z-index:1000; 
+    width:700px; 
+    max-height:80vh; 
+    overflow-y:auto; 
+}
 </style>
 
 </head>
@@ -135,15 +150,20 @@ href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css">
 <div id="foodchangeMenuWindow" class="changeMenuWindow">
   <div class="changeMenuWindow-content">
     <span class="close">&times;</span>
-    <h2>Swap Food Items</h2>
+    <h2 id="swap-label">Edit Meal Items</h2>
+
     <div class="editor-layout">
+      
+      <!-- LEFT SIDE -->
       <div class="meal-items">
         <h3>Current Items (<span id="editorTitle"></span>)</h3>
         <div id="mealItemList"></div>
-        <button id="addItem">Add Item</button>
       </div>
+
+      <!-- RIGHT SIDE -->
       <div class="search-panel">
-        <h3>Find Replacement</h3>
+        <h3>Find Food</h3>
+
         <div class="search-row">
           <input type="text" id="searchInput" placeholder="Search food...">
 
@@ -157,17 +177,18 @@ href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css">
             <option value="drink">Drink</option>
           </select>
         </div>
+
         <div class="search-select">
-          <select id="foodSelect">  <!-- Added size to show multiple options -->
+          <select id="foodSelect">
             <option value="">Select a recipe...</option>
           </select>
-          
-          <div id="searchResults"></div>
-          
+
+          <div id="dropdownContainer" class="dropdown">
+            <div id="dropdownList" class="dropdown-list"></div>
+          </div>
         </div>
-        <button id="saveMenu">Save</button>
-        <button id="cancelMenu" class="close-modal">Cancel</button>  <!-- Added cancel button -->
       </div>
+
     </div>
   </div>
 </div>

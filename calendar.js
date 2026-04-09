@@ -70,6 +70,69 @@ function notifyMealPlanChanged() {
 }
 
 // ===============================
+// ADD ITEM FROM DROPDOWN
+// ===============================
+async function addItemFromDropdown() {
+  if (!selectedEvent) {
+    alert("Select a meal slot first");
+    return;
+  }
+
+  const recipeID = document.getElementById("foodSelect").value;
+  if (!recipeID) return;
+
+  const date = new Date(selectedEvent.start);
+  const meal = selectedEvent.extendedProps.meal;
+
+  let sectionID = selectedEvent.extendedProps.SectionID;
+
+  if (!sectionID) {
+    sectionID = await ensureSection(date, meal);
+    selectedEvent.extendedProps.SectionID = sectionID;
+  }
+
+  const existingCount = calendar.getEvents().filter(e =>
+    e.startStr.startsWith(date.toISOString().split("T")[0]) &&
+    e.extendedProps.meal === meal
+  ).length;
+
+  const start = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+    getMealBaseHour(meal),
+    existingCount * 10
+  );
+
+  const end = new Date(start.getTime() + 600000);
+
+  const recipe = allRecipes.find(r => r.RecipeID == recipeID);
+
+  calendar.addEvent({
+    title: recipe?.Name || "Unknown",
+    start,
+    end,
+    backgroundColor: "#fff",
+    borderColor: "#ccc",
+    textColor: "#000",
+    extendedProps: {
+      meal,
+      RecipeID: parseInt(recipeID),
+      SectionID: sectionID
+    }
+  });
+
+  draftChanges.push({
+    type: "add",
+    RecipeID: parseInt(recipeID),
+    SectionID: sectionID,
+    Category: meal
+  });
+
+  addMealItemToList(recipe?.Name, recipeID, sectionID, meal, start);
+}
+
+// ===============================
 // PAGE LOAD
 // ===============================
 
@@ -81,15 +144,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   initModalControls();
   await populateCalendar();
 
-  const saveBtn = document.getElementById("saveMenu");
-  if (saveBtn) {
-    saveBtn.addEventListener("click", saveMenuChanges);
-  }
-
-  const addBtn = document.getElementById("addItem");
-  if (addBtn) {
-    addBtn.addEventListener("click", addItemFromDropdown);
-  }
+  const foodSelect = document.getElementById("foodSelect");
+  foodSelect.addEventListener("change", () => {
+      addItemFromDropdown();
+    });
 
   const categoryFilter = document.getElementById("categoryFilter");
   if (categoryFilter) {
@@ -186,72 +244,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   //  });
   //}
   
-  async function addItemFromDropdown() {
-  if (!selectedEvent) {
-    alert("Select a meal slot first");
-    return;
-  }
-
-  const recipeID = document.getElementById("foodSelect").value;
-  if (!recipeID) {
-    alert("Select a recipe first");
-    return;
-  }
-
-  const date = new Date(selectedEvent.start);
-  const meal = selectedEvent.extendedProps.meal;
-
-  let sectionID = selectedEvent.extendedProps.SectionID;
-
-  // Ensure section exists (reuse your File 1 logic)
-  if (!sectionID) {
-    sectionID = await ensureSection(date, meal);
-    selectedEvent.extendedProps.SectionID = sectionID;
-  }
-
-  const existingCount = calendar.getEvents().filter(e =>
-    e.startStr.startsWith(date.toISOString().split("T")[0]) &&
-    e.extendedProps.meal === meal
-  ).length;
-
-  const start = new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate(),
-    getMealBaseHour(meal),
-    existingCount * 10
-  );
-
-  const end = new Date(start.getTime() + 600000);
-
-  const recipe = allRecipes.find(r => r.RecipeID == recipeID);
-  const category = (recipe?.Category || "").toLowerCase();
-  const color = categoryColors[category] || null;
-
-  calendar.addEvent({
-    title: recipe?.Name || "Unknown",
-    start,
-    end,
-    backgroundColor: color,
-    borderColor: color,
-    textColor: "#000",
-    extendedProps: {
-      meal,
-      RecipeID: parseInt(recipeID),
-      SectionID: sectionID,
-      category
-    }
-  });
-
-  draftChanges.push({
-    type: "add",
-    RecipeID: parseInt(recipeID),
-    SectionID: sectionID,
-    Category: meal
-  });
-
-  buildLeftPanel(date, meal);
-}
+  
   
   // Listen for changes from other tabs (to refresh calendar if needed)
   try {
@@ -266,6 +259,45 @@ document.addEventListener("DOMContentLoaded", async () => {
     console.log('BroadcastChannel not supported for receiving');
   }
 });
+
+function addMealItemToList(name, recipeId, sectionID, meal, date) {
+  const list = document.getElementById("mealItemList");
+
+  const div = document.createElement("div");
+  div.className = "food-option";
+  div.style.backgroundColor = "#FFF2A6";
+  setTimeout(() => div.style.backgroundColor = "", 1000);
+
+  const span = document.createElement("span");
+  span.textContent = name;
+
+  const btn = document.createElement("button");
+  btn.textContent = "×";
+
+  btn.onclick = () => {
+    draftChanges.push({
+      type: "remove",
+      RecipeID: recipeId,
+      SectionID: sectionID,
+      Category: meal
+    });
+
+    // remove matching event
+    const event = calendar.getEvents().find(e =>
+      e.extendedProps.RecipeID == recipeId &&
+      e.startStr.startsWith(date.toISOString().split("T")[0]) &&
+      e.extendedProps.meal === meal
+    );
+
+    if (event) event.remove();
+
+    div.remove();
+  };
+
+  div.appendChild(span);
+  div.appendChild(btn);
+  list.appendChild(div);
+}
 
 // ===============================
 // SUPABASE INIT
@@ -323,8 +355,8 @@ async function populateFoodDropdown() {
 }
 
 function filterRecipes(searchText) {
-    const select = document.getElementById("foodSelect");
-    select.innerHTML = '<option value="">Select a recipe...</option>';
+    const list = document.getElementById("dropdownList");
+    list.innerHTML = "";
 
     const category = document.getElementById("categoryFilter").value.toLowerCase();
 
@@ -336,19 +368,29 @@ function filterRecipes(searchText) {
         return matchesSearch && matchesCategory;
     });
 
+    if (filtered.length === 0) {
+        list.style.display = "none";
+        return;
+    }
+
     filtered.forEach(r => {
-        const opt = document.createElement("option");
-        opt.value = r.RecipeID;
-        opt.textContent = r.Name;
-        select.appendChild(opt);
+        const div = document.createElement("div");
+        div.className = "dropdown-item";
+        div.textContent = r.Name;
+
+        div.onclick = () => {
+            document.getElementById("foodSelect").value = r.RecipeID;
+
+            addItemFromDropdown();
+
+            list.style.display = "none";
+            document.getElementById("searchInput").value = "";
+        };
+
+        list.appendChild(div);
     });
 
-    if (filtered.length === 0) {
-        const opt = document.createElement("option");
-        opt.textContent = "No results found";
-        opt.disabled = true;
-        select.appendChild(opt);
-    }
+    list.style.display = "block";
 }
 
 // ===============================
@@ -416,7 +458,9 @@ function openModal() {
 }
 
 function closeModal() { 
+  saveMenuChanges();
   document.getElementById("foodchangeMenuWindow").style.display = "none"; 
+  document.getElementById("searchInput").value = "";
   document.getElementById("mealItemList").innerHTML = "";
   selectedEvent = null; 
 }
@@ -452,7 +496,7 @@ function onEventClick(info) {
   const meal = selectedEvent.extendedProps.meal;
 
   document.getElementById("editorTitle").textContent =
-    `${dayName} - ${meal}`;
+    `Edit ${meal} for ${dayName}`;
 
   buildLeftPanel(date, meal);
   openModal();
@@ -495,7 +539,6 @@ function onDateClick(info) {
 // ===============================
 // BUILD LEFT PANEL WITH RADIOS
 // ===============================
-
 function buildLeftPanel(date, meal) {
   const list = document.getElementById("mealItemList");
   list.innerHTML = "";
@@ -506,47 +549,39 @@ function buildLeftPanel(date, meal) {
     .filter(e => e.startStr.startsWith(dateStr) && e.extendedProps.meal === meal);
 
   events.forEach(event => {
-  const label = document.createElement("label");
-  label.className = "food-option";
+    const div = document.createElement("div");
+    div.className = "food-option";
 
-  const span = document.createElement("span");
-  span.textContent = event.title;
+    const span = document.createElement("span");
+    span.textContent = event.title;
 
-  const removeBtn = document.createElement("button");
-  removeBtn.textContent = "×";
-  removeBtn.className = "remove-btn";
-  removeBtn.type = "button";
+    const btn = document.createElement("button");
+    btn.textContent = "×";
 
-  removeBtn.onclick = () => {
-    console.log("Removing event:", event);
+    btn.onclick = () => {
+      const recipeID = event.extendedProps.RecipeID;
+      const sectionID = event.extendedProps.SectionID;
 
-    const recipeID = event.extendedProps.RecipeID;
-    const sectionID = event.extendedProps.SectionID;
+      if (recipeID && sectionID) {
+        draftChanges.push({
+          type: "remove",
+          RecipeID: recipeID,
+          SectionID: sectionID,
+          Category: event.extendedProps.meal
+        });
+      }
 
-    // ✅ Track removal ONLY if it's real
-    if (recipeID && sectionID) {
-      draftChanges.push({
-        type: "remove",
-        RecipeID: recipeID,
-        SectionID: sectionID,
-        Category: event.extendedProps.meal
-      });
-    }
+      event.remove();
+      div.remove();
+    };
 
-    // ✅ Remove from calendar
-    event.remove();
-
-    // ✅ Rebuild UI
-    buildLeftPanel(new Date(event.start), event.extendedProps.meal);
-  };
-
-  label.append(span, removeBtn);
-  list.appendChild(label);
-});
+    div.appendChild(span);
+    div.appendChild(btn);
+    list.appendChild(div);
+  });
 
   if (events.length === 0) {
     const msg = document.createElement("div");
-    msg.className = "empty-message";
     msg.textContent = "No items yet. Add one below.";
     list.appendChild(msg);
   }
@@ -901,7 +936,7 @@ async function saveMenuChanges() {
     draftChanges = [];
     await populateCalendar();
     alert("Menu saved successfully!");
-    closeModal();
+    //closeModal();
 
     notifyMealPlanChanged();
   } else {
