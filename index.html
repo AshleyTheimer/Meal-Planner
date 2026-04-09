@@ -549,96 +549,99 @@
 	};
 	
 	function renderToDo(data) {
-  const container = document.getElementById("todoContent");
+		const container = document.getElementById("todoContent");
+		console.log("rendering To Do now");
 
-  const today = new Date();
-  today.setHours(0,0,0,0);
+		const today = new Date();
+		today.setHours(0,0,0,0);
 
-  let pulls = [];
-  let todaysRecipes = [];
+		let pulls = [];
+		let todaysRecipes = [];
 
-  data.forEach(entry => {
-	entry.MENU_ITEMS?.forEach(item => {
-		const recipe = item.RECIPES;
-		if (!recipe) return;
+		data.forEach(entry => {
+			entry.MENU_ITEMS?.forEach(item => {
+				const recipe = item.RECIPES;
+				if (!recipe) return;
 
-    const recipeDate = new Date();
-	recipeDate.setFullYear(today.getFullYear());
-	recipeDate.setMonth(entry.Month - 1);
-	recipeDate.setDate(entry.Day);	
-    recipeDate.setHours(0,0,0,0);
+				const recipeDate = new Date();
+				recipeDate.setFullYear(today.getFullYear());
+				recipeDate.setMonth(entry.Month - 1);
+				recipeDate.setDate(entry.Day);	
+				recipeDate.setHours(0,0,0,0);
 
-    // Today's recipes
-    if (recipeDate.getTime() === today.getTime()) {
-      todaysRecipes.push(recipe);
-    }
+				// Today's recipes
+				if (recipeDate.getTime() === today.getTime()) {
+				  todaysRecipes.push(recipe);
+				}
 
-    // Pull logic
-    recipe.RECIPE_INGREDIENTS?.forEach(ri => {
-      const ing = ri.INGREDIENTS;
-      const prep = ri?.PrepAdvance || 0;   // ri is RECIPE_INGREDIENTS
-	  
-	  if (prep <= 0) return;
+				// Pull logic
+				recipe.RECIPE_INGREDIENTS?.forEach(ri => {
+					console.log("looking for pulls in: ", ri, "prepadvance is: ", ri?.PrepAdvance);
+					const ing = ri.INGREDIENTS;
+					const prep = ri?.PrepAdvance || 0;   // ri is RECIPE_INGREDIENTS
 
-      const pullDate = new Date(recipeDate);
-      pullDate.setDate(pullDate.getDate() - prep);
+					if (prep <= 0) return;
 
-      if (pullDate.getTime() === today.getTime()) {
-        pulls.push({
-          ingredient: ing.Name,
-          recipe: recipe.Name  
-        });
-      }
-    });
-  });
- });
+					const pullDate = new Date(recipeDate);
+					pullDate.setDate(pullDate.getDate() - prep);
 
-  // =========================
-  // BUILD HTML (same style as grocery)
-  // =========================
+					if (pullDate.getTime() === today.getTime()) {
+						console.log("pull: ", ing.Name);
+						pulls.push({
+							ingredient: ing.Name,
+							recipe: recipe.Name  
+						});
+					}
+				});
+			});
+		});
 
-  let html = "";
+		// =========================
+		// BUILD HTML (same style as grocery)
+		// =========================
 
-  // Pull Today Section
-  html += `
-    <div class="grocery-category">Pull Today</div>
-  `;
+		let html = "";
 
-  if (pulls.length === 0) {
-    html += `<div class="loading">Nothing to pull today</div>`;
-  } else {
-    pulls.forEach(p => {
-      html += `
-        <div class="grocery-item">
-          ${p.ingredient}
-          <div class="recipe-detail">(for ${p.recipe})</div>
-        </div>
-      `;
-    });
-  }
+		// Pull Today Section
+		html += `
+		<div class="grocery-category">Pull Today</div>
+		`;
 
-  // Today's Recipes Section
-  html += `
-    <div class="grocery-category" style="margin-top:15px;">Today's Recipes</div>
-  `;
+		if (pulls.length === 0) {
+		html += `<div class="loading">Nothing to pull today</div>`;
+		} else {
+		pulls.forEach(p => {
+		  html += `
+			<div class="grocery-item">
+			  ${p.ingredient}
+			  <div class="recipe-detail">(for ${p.recipe})</div>
+			</div>
+		  `;
+		});
+		}
 
-  if (todaysRecipes.length === 0) {
-    html += `<div class="loading">No recipes today</div>`;
-  } else {
-    todaysRecipes.forEach(r => {
-      html += `
-        <div class="grocery-item" style="display:flex; justify-content:space-between; align-items:center;">
-          <span>${r.Name}</span>
-          <button onclick="goToRecipe('${encodeURIComponent(r.Name)}')">
-            View Recipe
-          </button>
-        </div>
-      `;
-    });
-  }
+		// Today's Recipes Section
+		html += `
+		<div class="grocery-category" style="margin-top:15px;">Today's Recipes</div>
+		`;
 
-  container.innerHTML = html;
-}
+		if (todaysRecipes.length === 0) {
+			html += `<div class="loading">No recipes today</div>`;
+		} else {
+			todaysRecipes.forEach(r => {
+				html += `
+					<div class="grocery-item" style="display:flex; justify-content:space-between; align-items:center;">
+						<span>${r.Name}</span>
+						<button onclick="goToRecipe('${encodeURIComponent(r.Name)}')">
+							View Recipe
+						</button>
+					</div>
+				`;
+			});
+		}
+
+		container.innerHTML = html;
+	}
 
 window.goToRecipe = function(name) {
   window.location.href = `recipes.html?recipe=${name}`;
