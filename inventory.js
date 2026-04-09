@@ -1093,12 +1093,12 @@ async function initInventoryTable() {
             columns: [
                 { title: "Name", field: "Name", editor: ingredientEditor, validator: "required", width: 180 },
                 { title: "Category", field: "category", editor: "select", editorParams: { values: currentCategoryOptions, allowEmpty: false }, width: 120, editable: true },
-                { title: "Unit", field: "UnitType", editor: "select", editorParams: { values: AVAILABLE_UNITS, allowEmpty: false }, width: 100, formatter: (cell) => cell.getValue() || "Package" },
-                { title: "Full Containers", field: "NumUnits", editor: "number", validator: ["required", "numeric", "min:0"], width: 140, headerTooltip: "Number of full containers/boxes that contain packages of ingredients" },
-                { title: "#Pkgs in Container", field: "NumInUnit", editor: "number", validator: ["numeric", "min:0"], width: 165, headerTooltip: "Number of packages in a container (e.g., 24 cans per case)" },
+                { title: "Full Cases", field: "NumUnits", editor: "number", validator: ["required", "numeric", "min:0"], width: 140, headerTooltip: "Number of full containers/boxes that contain packages of ingredients" },
+                { title: "#Pkgs in Case", field: "NumInUnit", editor: "number", validator: ["numeric", "min:0"], width: 165, headerTooltip: "Number of packages in a container (e.g., 24 cans per case)" },
                 { title: "Surplus Pkgs", field: "SurplusPkgs", editor: "number", validator: ["numeric", "min:0"], width: 130, headerTooltip: "Extra packages beyond full containers" },
-                { title: "Qty in Pkg", field: "QtyInPkgs", editor: "number", validator: ["numeric", "min:0"], width: 110, headerTooltip: "Amount of food item contained in a package" },
-                { title: "Min Qty", field: "MinQty", editor: "number", validator: ["numeric", "min:0"], width: 100, headerTooltip: "Minimum quantity before reorder" },
+                { title: "Pack Size", field: "QtyInPkgs", editor: "number", validator: ["numeric", "min:0"], width: 110, headerTooltip: "Amount of food item contained in a package" },
+                { title: "Unit", field: "UnitType", editor: "select", editorParams: { values: AVAILABLE_UNITS, allowEmpty: false }, width: 100, formatter: (cell) => cell.getValue() || "Package" },
+                { title: "Par Lvl", field: "MinQty", editor: "number", validator: ["numeric", "min:0"], width: 100, headerTooltip: "Minimum quantity before reorder" },
                 { title: "Total Qty", field: "totalQty", formatter: (cell) => { const row = cell.getRow().getData(); const total = calculateTotalQuantity(row); const unit = row.UnitType || "Package"; return `<strong>${total} ${unit}</strong>`; }, width: 120, hozAlign: "center", headerTooltip: "Total amount of food item in storage", cellStyle: (cell) => { const row = cell.getRow().getData(); const total = calculateTotalQuantity(row); const minQty = Number(row.MinQty) || 0; return total < minQty ? { color: "red", fontWeight: "bold" } : {}; } },
                 { title: "Actions", field: "actions", formatter: (cell) => `<button class="delete-row-btn" data-id="${cell.getRow().getData().id || 'new'}" style="padding: 4px 8px; background-color: #dc3545; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 11px;">Delete</button>`, width: 100, hozAlign: "center", cellClick: (e, cell) => { if (e.target.classList.contains('delete-row-btn')) deleteRowWithConfirm(cell.getRow(), cell.getRow().getData()); } }
             ],
