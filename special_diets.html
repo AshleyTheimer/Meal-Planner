@@ -402,7 +402,10 @@ async function loadMealTable() {
 // Modal controls
 // -----------------------------
 const modal = document.getElementById("foodchangeMenuWindow");
-modal.querySelector(".close").onclick = ()=>{ modal.style.display="none"; };
+modal.querySelector(".close").onclick = ()=>{ 
+    document.getElementById("searchInput").value = "";
+    modal.style.display="none"; 
+};
 
 // -----------------------------
 // Click a meal line
