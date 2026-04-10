@@ -394,6 +394,140 @@ function filterRecipes(searchText) {
 }
 
 // ===============================
+// SEASON & WEEK CYCLE LOGIC
+// ===============================
+
+// Get first Monday of a given month/year
+function getFirstMonday(year, month) {
+  // month: 0-based (0=Jan, 3=Apr, 9=Oct)
+  const date = new Date(year, month, 1);
+  const day = date.getDay(); // 0=Sun, 1=Mon
+  const daysToMonday = day === 1 ? 0 : (day === 0 ? 6 : 8 - day);
+  date.setDate(1 + daysToMonday);
+  return date;
+}
+
+// Get third Monday of a given month/year
+function getThirdMonday(year, month) {
+  const firstMonday = getFirstMonday(year, month);
+  firstMonday.setDate(firstMonday.getDate() + 14); // +2 weeks = third Monday
+  return firstMonday;
+}
+
+// Get Spring/Summer cycle start (first Monday of April)
+function getSpringStart(year) {
+  return getFirstMonday(year, 3); // April = month 3
+}
+
+// Get Fall/Winter cycle start (third Monday of October)
+// But it's defined as 24 weeks before the NEXT Spring start
+function getFallStartForYear(year) {
+  // Fall/Winter cycle that starts in October of 'year' belongs to the Spring/Summer
+  // cycle that starts in April of 'year+1'? Actually from her examples:
+  // March 2025 dates belong to Fall/Winter cycle that started in Oct 2024.
+  // So fallStart = springStart(year+1) - 168 days.
+  const nextSpringStart = getSpringStart(year + 1);
+  const fallStart = new Date(nextSpringStart);
+  fallStart.setDate(fallStart.getDate() - 168); // 168 days = 24 weeks
+  return fallStart;
+}
+
+const SEASONS = [
+  {
+    name: "Spring/Summer",
+    startMonth: 3, // April (0-based = March index, but we’ll normalize below)
+    startDay: 1,
+    weeks: 16
+  },
+  {
+    name: "Fall/Winter",
+    startMonth: 9, // October
+    startDay: 1,
+    weeks: 16
+  }
+];
+
+function getMonday(date) {
+  const d = new Date(date);
+  const day = d.getDay(); // 0 = Sunday
+  const diff = day === 0 ? -6 : 1 - day; // shift to Monday
+  d.setDate(d.getDate() + diff);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+
+function getSeasonForDate(date) {
+  const monday = getMonday(date); // ensure we work with Mondays only
+
+  // Find the most recent Spring/Summer or Fall/Winter cycle start
+  const year = monday.getFullYear();
+  const springStartThisYear = getSpringStart(year);
+  const springStartNextYear = getSpringStart(year + 1);
+  const fallStartThisYear = getFallStartForYear(year); // starts Oct of previous year? Let's derive properly.
+
+  // Actually fallStart for a given Monday: the fall cycle that covers it
+  // is the one that started 24 weeks before the next spring start.
+  // So we can compute candidate starts and pick the latest one <= monday.
+  const candidates = [
+    { name: "Spring/Summer", start: springStartThisYear },
+    { name: "Spring/Summer", start: springStartNextYear },
+    { name: "Fall/Winter", start: getFallStartForYear(year) },
+    { name: "Fall/Winter", start: getFallStartForYear(year - 1) } // needed for early spring dates?
+  ];
+
+  // Remove duplicates and sort descending
+  let validStarts = candidates.filter(c => c.start <= monday);
+  if (validStarts.length === 0) return { seasonName: "Out of cycle", weekNumber: 0 };
+
+  // Take the most recent cycle start
+  validStarts.sort((a,b) => b.start - a.start);
+  const cycle = validStarts[0];
+
+  const weeksSinceStart = Math.floor((monday - cycle.start) / (7 * 24 * 60 * 60 * 1000));
+  const blockIndex = Math.floor(weeksSinceStart / 4);     // which 4-week block
+  const weekNumber = (weeksSinceStart % 4) + 1;           // 1-4 within block
+
+  return {
+    seasonName: cycle.name,
+    weekNumber: weekNumber
+  };
+}
+
+
+function updateCalendarTitle() {
+  if (!calendar) return;
+
+  const currentDate = calendar.getDate();
+  const { seasonName, weekNumber } = getSeasonForDate(currentDate);
+
+  const view = calendar.view;
+  const start = new Date(view.activeStart);
+  const end = new Date(view.activeEnd);
+
+  // ⚠️ Fix: activeEnd is exclusive → subtract 1 day
+  end.setDate(end.getDate() - 1);
+
+  const formatMonthDay = (date) =>
+    date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+  let rangeStr;
+
+  if (start.getFullYear() === end.getFullYear()) {
+    rangeStr = `${formatMonthDay(start)} – ${formatMonthDay(end)}, ${start.getFullYear()}`;
+  } else {
+    rangeStr = `${formatMonthDay(start)}, ${start.getFullYear()} – ${formatMonthDay(end)}, ${end.getFullYear()}`;
+  }
+
+  const newTitle = `${seasonName} cycle. Week ${weekNumber}: ${rangeStr}`;
+
+  const titleEl = document.querySelector(".fc-toolbar-title");
+  if (titleEl) {
+    titleEl.innerText = newTitle;
+  }
+}
+
+// ===============================
 // CALENDAR SETUP
 // ===============================
 
@@ -435,6 +569,7 @@ function initCalendar() {
     datesSet: () => {
       if (populateTimeout) clearTimeout(populateTimeout);
       populateTimeout = setTimeout(() => populateCalendar(), 100);
+	  updateCalendarTitle();
     },
 	
 	slotLaneClassNames: function(arg) {
@@ -446,6 +581,7 @@ function initCalendar() {
 	},
   });
   calendar.render();
+  updateCalendarTitle();
 }
 
 // ===============================
