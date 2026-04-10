@@ -596,9 +596,11 @@ async function deleteRowWithConfirm(row, rowData) {
 let isCommitting = false;
 
 function ingredientEditor(cell, onRendered, success, cancel) {
+    const currentValue = cell.getValue() || "";
     const input = document.createElement("input");
     input.type = "text";
     input.placeholder = "Ingredient name";
+    input.value = currentValue;               // <-- Pre-populate with existing name
     input.style.width = "100%";
     input.style.boxSizing = "border-box";
 
@@ -621,13 +623,14 @@ function ingredientEditor(cell, onRendered, success, cancel) {
 
     onRendered(() => {
         input.focus();
+        // Place cursor at the end of the text
+        input.setSelectionRange(input.value.length, input.value.length);
         positionSuggestions();
     });
-    
-    // sees if the ingredient modal is open so the comit isnt confused
+
     function isIngredientModalOpen() {
-      const modal = document.getElementById("ingredientModal");
-      return modal && window.getComputedStyle(modal).display !== "none";
+        const modal = document.getElementById("ingredientModal");
+        return modal && window.getComputedStyle(modal).display !== "none";
     }
 
     function updateSuggestions(query) {
@@ -654,9 +657,6 @@ function ingredientEditor(cell, onRendered, success, cancel) {
             option.addEventListener("mouseenter", () => option.style.background = "#f0f0f0");
             option.addEventListener("mouseleave", () => option.style.background = "white");
             option.addEventListener("mousedown", (e) => {
-                if (!isIngredientModalOpen) {
-                    
-                }
                 e.preventDefault();
                 isCommitting = true;
                 input.value = match.Name;
@@ -694,7 +694,7 @@ function ingredientEditor(cell, onRendered, success, cancel) {
 
     input.addEventListener("input", () => updateSuggestions(input.value));
     input.addEventListener("blur", () => {
-        if (isIngredientModalOpen) return;
+        if (isIngredientModalOpen()) return;
         if (isCommitting) return;
         setTimeout(() => suggestions.style.display = "none", 200);
         const value = input.value.trim();
