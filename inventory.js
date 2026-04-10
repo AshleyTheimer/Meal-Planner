@@ -845,6 +845,13 @@ async function deleteCategoryWithConfirm(category) {
 }
 
 async function refreshInventory() {
+	
+	// Keep a snapshot before refreshing
+	const oldDataMap = new Map();
+	inventoryTable.getData().forEach(item => {
+	  if (!item.isDummy) oldDataMap.set(item.id, calculateTotalQuantity(item));
+	});
+
     if (hasUnsavedChanges || checkForUnsavedChanges()) {
         const confirmRefresh = confirm('You have unsaved changes. Refreshing will lose them. Continue?');
         if (!confirmRefresh) return;
@@ -863,6 +870,20 @@ async function refreshInventory() {
         console.error('Error refreshing inventory:', error);
         alert('Failed to refresh inventory: ' + error.message);
     }
+	
+	
+	// After refreshing:
+	const newData = inventoryTable.getData();
+	newData.forEach(item => {
+	  if (item.isDummy) return;
+	  const oldQty = oldDataMap.get(item.id);
+	  const newQty = calculateTotalQuantity(item);
+	  if (oldQty !== undefined && newQty < oldQty) {
+		// Find the row and mark it (e.g., add a class)
+		const row = inventoryTable.getRow(item.id);
+		if (row) row.getElement().classList.add('quantity-decreased');
+	  }
+	});
 }
 
 async function getDataWithDummyRows(realItems, location) {
@@ -925,9 +946,9 @@ function addInventoryToolbar() {
         <button id="save-inventory" class="btn btn-success" style="padding: 8px 16px; cursor: pointer; background-color: #28a745; color: white; border: none; border-radius: 4px; font-weight: bold;">💾 Save Changes</button>
         <button id="add-category" class="btn btn-primary" style="padding: 8px 16px; cursor: pointer; background: #007bff; color: white; border: none; border-radius: 4px; font-weight: bold;">📁 Add New Category</button>
         <button id="refresh-inventory" class="btn btn-secondary" style="padding: 8px 16px; cursor: pointer; background: #6c757d; color: white; border: none; border-radius: 4px;">🔄 Refresh</button>
-        <button id="export-inventory" class="btn btn-secondary" style="padding: 8px 16px; cursor: pointer; background: #28a745; color: white; border: none; border-radius: 4px;">📊 Export CSV</button>
         <button id="check-low-inventory" class="btn btn-warning" style="padding: 8px 16px; cursor: pointer; background: #ffc107; color: #333; border: none; border-radius: 4px;">⚠️ Check Low Stock</button>
         <button id="print-table" class="btn btn-secondary" style="padding: 8px 16px; cursor: pointer; background: #17a2b8; color: white; border: none; border-radius: 4px;">🖨️ Print</button>
+		<button id="consume-inventory" class="btn btn-warning" style="padding: 8px 16px; cursor: pointer; background: #d9534f; color: white; border: none; border-radius: 4px;">📦 Consume This Week's Ingredients</button>
         <span id="last-updated" style="margin-left: auto; font-size: 12px; color: #666;"></span>
     `;
     const tableContainer = document.querySelector('#example-table');
@@ -1001,8 +1022,34 @@ function addInventoryToolbar() {
         printBtn.parentNode.replaceChild(newPrintBtn, printBtn);
         newPrintBtn.addEventListener('click', () => { if (inventoryTable) inventoryTable.print(false, true); });
     }
-    updateLastUpdated();
-}
+	const consumeBtn = document.getElementById('consume-inventory');
+	if (consumeBtn) {
+		consumeBtn.addEventListener('click', async () => {
+			// Confirm with the user
+			if (!confirm('This will deduct the ingredients needed for the upcoming week\'s meals from your current inventory.\n\nAre you sure?')) {
+				return;
+			}
+
+			// Show a loading state on the button
+			const originalText = consumeBtn.innerHTML;
+			consumeBtn.disabled = true;
+			consumeBtn.innerHTML = '⏳ Processing...';
+
+			try {
+				await window.takeOutInventory();
+				await refreshInventory();   // This will also highlight any decreased rows
+				alert('Inventory updated successfully!');
+			} catch (error) {
+				console.error('Failed to consume inventory:', error);
+				alert('Error: ' + error.message);
+			} finally {
+				consumeBtn.disabled = false;
+				consumeBtn.innerHTML = originalText;
+			}
+		});
+	}
+		updateLastUpdated();
+	}
 
 function updateAddCategoryButtonState(location) {
     const btn = document.getElementById('add-category');
@@ -1168,4 +1215,78 @@ if (document.readyState === 'loading') {
     autoInit();
 }
 
+// New function for automatic updates
+async function autoRefreshInventory() {
+    // Skip the unsaved changes check because the database was just updated
+    try {
+        const newData = await window.fetchInventoryItems();
+        if (inventoryTable && newData) {
+            // Capture old quantities before updating table
+            const oldDataMap = new Map();
+            inventoryTable.getData().forEach(item => {
+                if (!item.isDummy) oldDataMap.set(item.id, calculateTotalQuantity(item));
+            });
+
+            let filteredData = newData.filter(item => item.location === window.currentLocation);
+            const displayData = await getDataWithDummyRows(filteredData, window.currentLocation);
+            inventoryTable.setData(displayData);
+            storeOriginalData(displayData.filter(item => !item.isDummy));
+            clearUnsavedChanges();  // clear any stale unsaved flag
+            
+            // Highlight decreased rows
+            const newRows = inventoryTable.getData();
+            newRows.forEach(item => {
+                if (item.isDummy) return;
+                const oldQty = oldDataMap.get(item.id);
+                const newQty = calculateTotalQuantity(item);
+                if (oldQty !== undefined && newQty < oldQty) {
+                    const row = inventoryTable.getRow(item.id);
+                    if (row) row.getElement().classList.add('quantity-decreased');
+                }
+            });
+            
+            setTimeout(() => attachGroupButtonListeners(), 100);
+        }
+    } catch (error) {
+        console.error('Error auto-refreshing inventory:', error);
+    }
+}
+
 console.log('inventory.js loaded (corrected)');
+
+
+// ===============================
+// LISTEN FOR MEAL PLAN CHANGES
+// ===============================
+
+// Function to handle meal plan changes
+async function onMealPlanChanged() {
+    console.log('Meal plan changed – updating inventory...');
+    try {
+        await window.takeOutInventory();
+        await refreshInventory();   // or use autoRefreshInventory if you added it
+    } catch (err) {
+        console.error('Failed to update inventory after meal plan change:', err);
+    }
+}
+/* 
+// Method 1: BroadcastChannel (modern browsers)
+try {
+    const channel = new BroadcastChannel('meal_plan_updates');
+    channel.onmessage = (event) => {
+        if (event.data && event.data.type === 'MEAL_PLAN_CHANGED') {
+            onMealPlanChanged();
+        }
+    };
+    console.log('Listening for meal plan changes via BroadcastChannel');
+} catch (error) {
+    console.warn('BroadcastChannel not supported, falling back to localStorage');
+    
+    // Method 2: Fallback to localStorage events
+    window.addEventListener('storage', (event) => {
+        if (event.key === 'mealPlanUpdated') {
+            // Only respond if the change came from another tab/window
+            onMealPlanChanged();
+        }
+    });
+} */
