@@ -41,10 +41,15 @@
             display: none;
         }
 		
-		.quantity-decreased {
-  background-color: #ffcccc !important;
-  transition: background-color 0.5s;
-	}
+		.tabulator-row.quantity-decreased,
+.tabulator-row.quantity-decreased .tabulator-cell {
+    background-color: #ffcccc !important;
+}
+	
+	.low-stock {
+    color: red !important;
+    font-weight: bold !important;
+}
 		
 		/* ========================= */
 		/*   INGREDIENT MODAL ONLY   */

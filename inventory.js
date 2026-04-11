@@ -7,6 +7,7 @@ let inventoryTable = null;
 let hasUnsavedChanges = false;
 let originalData = new Map(); // Store original data for comparison
 let categoriesToDelete = [];  // each element: { name, location }
+let decreasedItemIds = new Set();  // ItemIDs that were decreased in the last deduction
 
 // Available units for dropdown
 const AVAILABLE_UNITS = [
@@ -845,13 +846,6 @@ async function deleteCategoryWithConfirm(category) {
 }
 
 async function refreshInventory() {
-	
-	// Keep a snapshot before refreshing
-	const oldDataMap = new Map();
-	inventoryTable.getData().forEach(item => {
-	  if (!item.isDummy) oldDataMap.set(item.id, calculateTotalQuantity(item));
-	});
-
     if (hasUnsavedChanges || checkForUnsavedChanges()) {
         const confirmRefresh = confirm('You have unsaved changes. Refreshing will lose them. Continue?');
         if (!confirmRefresh) return;
@@ -870,20 +864,6 @@ async function refreshInventory() {
         console.error('Error refreshing inventory:', error);
         alert('Failed to refresh inventory: ' + error.message);
     }
-	
-	
-	// After refreshing:
-	const newData = inventoryTable.getData();
-	newData.forEach(item => {
-	  if (item.isDummy) return;
-	  const oldQty = oldDataMap.get(item.id);
-	  const newQty = calculateTotalQuantity(item);
-	  if (oldQty !== undefined && newQty < oldQty) {
-		// Find the row and mark it (e.g., add a class)
-		const row = inventoryTable.getRow(item.id);
-		if (row) row.getElement().classList.add('quantity-decreased');
-	  }
-	});
 }
 
 async function getDataWithDummyRows(realItems, location) {
@@ -1025,19 +1005,43 @@ function addInventoryToolbar() {
 	const consumeBtn = document.getElementById('consume-inventory');
 	if (consumeBtn) {
 		consumeBtn.addEventListener('click', async () => {
-			// Confirm with the user
 			if (!confirm('This will deduct the ingredients needed for the upcoming week\'s meals from your current inventory.\n\nAre you sure?')) {
 				return;
 			}
 
-			// Show a loading state on the button
 			const originalText = consumeBtn.innerHTML;
 			consumeBtn.disabled = true;
 			consumeBtn.innerHTML = '⏳ Processing...';
 
 			try {
+				// 1. Capture FULL inventory BEFORE deduction (all locations)
+				const fullInventoryBefore = await window.fetchInventoryItems();
+				const beforeMap = new Map();
+				fullInventoryBefore.forEach(item => {
+					beforeMap.set(item.id, calculateTotalQuantity(item));
+				});
+
+				// 2. Perform the deduction
 				await window.takeOutInventory();
-				await refreshInventory();   // This will also highlight any decreased rows
+
+				// 3. Capture FULL inventory AFTER deduction
+				const fullInventoryAfter = await window.fetchInventoryItems();
+				
+				// 4. Compare and record ALL decreased item IDs (across all locations)
+				decreasedItemIds.clear();
+				fullInventoryAfter.forEach(item => {
+					const beforeQty = beforeMap.get(item.id);
+					const afterQty = calculateTotalQuantity(item);
+					if (beforeQty !== undefined && afterQty < beforeQty) {
+						decreasedItemIds.add(item.id);
+					}
+				});
+
+				console.log('Decreased item IDs (all locations):', Array.from(decreasedItemIds));
+
+				// 5. Refresh the current location's table (highlights will be applied via rowFormatter)
+				await refreshInventory();
+				
 				alert('Inventory updated successfully!');
 			} catch (error) {
 				console.error('Failed to consume inventory:', error);
@@ -1086,7 +1090,21 @@ async function switchLocation(location, activeTabElement) {
     const allData = await window.fetchInventoryItems();
     let filteredData = allData.filter(item => item.location === location);
     const displayData = await getDataWithDummyRows(filteredData, location);
-    inventoryTable.setData(displayData);
+	inventoryTable.setData(displayData);
+    
+    // ✅ Apply highlights to decreased items AFTER rendering
+    setTimeout(() => {
+        const rows = inventoryTable.getRows();
+        rows.forEach(row => {
+            const data = row.getData();
+            if (!data.isDummy && data.id && decreasedItemIds.has(data.id)) {
+				row.getElement().style.backgroundColor = '#ffcccc';
+                row.getElement().classList.add('quantity-decreased');
+                console.log(`Applied highlight to ${data.id} - ${data.Name}`);
+            }
+        });
+    }, 50);  // small delay to ensure Tabulator has rendered rows
+
     storeOriginalData(displayData.filter(item => !item.isDummy));
     clearUnsavedChanges();
     setTimeout(() => attachGroupButtonListeners(), 100);
@@ -1146,7 +1164,22 @@ async function initInventoryTable() {
                 { title: "Pack Size", field: "QtyInPkgs", editor: "number", validator: ["numeric", "min:0"], width: 110, headerTooltip: "Amount of food item contained in a package" },
                 { title: "Unit", field: "UnitType", editor: "select", editorParams: { values: AVAILABLE_UNITS, allowEmpty: false }, width: 100, formatter: (cell) => cell.getValue() || "Package" },
                 { title: "Par Lvl", field: "MinQty", editor: "number", validator: ["numeric", "min:0"], width: 100, headerTooltip: "Minimum number of packages before reorder" },
-                { title: "Total Qty", field: "totalQty", formatter: (cell) => { const row = cell.getRow().getData(); const total = calculateTotalQuantity(row); const unit = row.UnitType || "Package"; return `<strong>${total} ${unit}</strong>`; }, width: 120, hozAlign: "center", headerTooltip: "Total amount of food item in storage", cellStyle: (cell) => { const row = cell.getRow().getData(); const total = calculateTotalQuantity(row); const minQty = Number(row.MinQty) || 0; return total < minQty ? { color: "red", fontWeight: "bold" } : {}; } },
+				
+    { 
+    title: "Total Qty", 
+    field: "totalQty", 
+    formatter: (cell) => { 
+        const row = cell.getRow().getData(); 
+        const total = calculateTotalQuantity(row); 
+        const unit = row.UnitType || "Package"; 
+        const minQty = Number(row.MinQty) || 0;
+        const lowStockClass = total < minQty ? 'low-stock' : '';
+        return `<strong class="${lowStockClass}">${total} ${unit}</strong>`; 
+    },
+    width: 120, 
+    hozAlign: "center", 
+    headerTooltip: "Total amount of food item in storage"
+},
                 { title: "Actions", field: "actions", formatter: (cell) => `<button class="delete-row-btn" data-id="${cell.getRow().getData().id || 'new'}" style="padding: 4px 8px; background-color: #dc3545; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 11px;">Delete</button>`, width: 100, hozAlign: "center", cellClick: (e, cell) => { if (e.target.classList.contains('delete-row-btn')) deleteRowWithConfirm(cell.getRow(), cell.getRow().getData()); } }
             ],
             cellEdited: () => markAsUnsaved(),
@@ -1164,14 +1197,25 @@ async function initInventoryTable() {
             },
             rowDeleted: () => markAsUnsaved(),
             rowFormatter: (row) => {
-                const data = row.getData();
-                if (data.isDummy) {
-                    row.getElement().style.opacity = '0.5';
-                    row.getElement().style.backgroundColor = '#f9f9f9';
-                    row.getElement().style.fontStyle = 'italic';
-                    row.getCells().forEach(cell => { cell.getElement().style.backgroundColor = '#f9f9f9'; cell.getElement().style.pointerEvents = 'none'; });
-                }
-            }
+				const data = row.getData();
+				if (data.isDummy) {
+					row.getElement().style.opacity = '0.5';
+					row.getElement().style.backgroundColor = '#f9f9f9';
+					row.getElement().style.fontStyle = 'italic';
+					row.getCells().forEach(cell => {
+						cell.getElement().style.backgroundColor = '#f9f9f9';
+						cell.getElement().style.pointerEvents = 'none';
+					});
+				} else if (data.id && decreasedItemIds.has(data.id)) {
+					// Apply red highlight for decreased items
+					row.getElement().classList.add('quantity-decreased');
+				}
+				
+				if (data.id && decreasedItemIds.has(data.id)) {
+					console.log(`Applying highlight to item ${data.id} - ${data.Name}`);
+					row.getElement().classList.add('quantity-decreased');
+					}
+			}
         });
         setTimeout(() => attachGroupButtonListeners(), 100);
         addInventoryToolbar();

@@ -251,7 +251,8 @@ function calculateDateRange(currentDate) {
 
       if (!data) return [];
       
-      const servings = document.getElementById("peopleCount").value;
+      const servingsElement = document.getElementById("peopleCount");
+	  const servings = servingsElement ? servingsElement.value : 1;
       
       return data.map(row => ({
         RecipeID: row.recipeid,
@@ -410,6 +411,7 @@ function calculateDateRange(currentDate) {
   
   // Calculate total available quantity for a single item
   function qtyToPkgs(neededQuantity, numInContainer, qtyInPkg) {
+    if (!numInContainer || !qtyInPkg) return { fullContainers: 0, leftoverPkgs: 0, roundUpContainers: 0 };
     let totalPkgs = Math.ceil(neededQuantity / qtyInPkg);
     let roundUpContainers = Math.ceil(totalPkgs / numInContainer);
     let fullContainers = Math.floor(totalPkgs / numInContainer);
