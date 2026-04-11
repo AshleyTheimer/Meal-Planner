@@ -1217,12 +1217,28 @@ async function initInventoryTable() {
 					}
 			}
         });
+		const loadingOverlay = document.getElementById('table-loading-overlay');
+		if (loadingOverlay) {
+			// Hide overlay once the table is fully rendered
+			inventoryTable.on("tableBuilt", function() {
+				loadingOverlay.style.display = 'none';
+			});
+			// Also hide on error (optional)
+			inventoryTable.on("dataLoading", function() {
+				// keep overlay visible
+			});
+			inventoryTable.on("dataLoaded", function() {
+				loadingOverlay.style.display = 'none';
+			});
+		}
         setTimeout(() => attachGroupButtonListeners(), 100);
         addInventoryToolbar();
         setupBeforeUnloadWarning();
     } catch (error) {
         console.error('Error initializing inventory table:', error);
-        alert('Failed to load inventory data: ' + error.message);
+		const loadingOverlay = document.getElementById('table-loading-overlay');
+		if (loadingOverlay) loadingOverlay.style.display = 'none';
+		alert('Failed to load inventory data: ' + error.message);
     }
 }
 
