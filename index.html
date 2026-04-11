@@ -458,95 +458,215 @@
 			});
 		}
 		
-		// ============================
-		// To Do List
-		// ============================
-		
-		window.generateToDoToday = async function() {
-			const container = document.getElementById("todoContent");
-			if (!container) return;
+		// Returns true if inventory deduction should be shown (not yet done this week)
+async function shouldShowInventoryDeduction() {
+  const lastDate = await window.getLastInventoryDeductionDate();
+  if (!lastDate) return true; // never done
 
-			container.innerHTML = '<div class="loading">Loading To Do...</div>';
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  
+  // Get Monday of current week
+  const currentMonday = new Date(today);
+  const dayOfWeek = today.getDay();
+  const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+  currentMonday.setDate(today.getDate() - daysToMonday);
+  
+  // Get Monday of last deduction's week
+  const lastMonday = new Date(lastDate);
+  const lastDayOfWeek = lastDate.getDay();
+  const lastDaysToMonday = lastDayOfWeek === 0 ? 6 : lastDayOfWeek - 1;
+  lastMonday.setDate(lastDate.getDate() - lastDaysToMonday);
+  
+  return lastMonday < currentMonday;
+}
 
-			try {
-			
-				/*const today = new Date();
-				const month = today.getMonth() + 1;
-				const day = today.getDate();*/
+window.generateToDoToday = async function() {
+  const container = document.getElementById("todoContent");
+  if (!container) return;
 
-				/*const { data, error } = await supabaseClient
-					.from("MENU_SECTION")
-					.select(`
-						MealTime,
-						Month,
-						Day,
-						MENU_ITEMS(
-							RECIPES(
-								Name,
-								RECIPE_INGREDIENTS(
-									PrepAdvance,
-									INGREDIENTS(Name)
-								)
-							)
-						)
-					`)
-					.gte("Day", day)
-					.lte("Day", day + 7)
-					.eq("Month", month) */
-					 
-					/*.eq("Month", month)
-					.eq("Day", day) */
-					//.in("MealTime", ["Lunch", "Dinner"]);
-					
-				const today = new Date();
-				today.setHours(0,0,0,0);
+  container.innerHTML = '<div class="loading">Loading To Do...</div>';
 
-				const future = new Date(today);
-				future.setDate(future.getDate() + 7);
+  try {
+    const today = new Date();
+    today.setHours(0,0,0,0);
 
-				const { data, error } = await supabaseClient
-					.from("MENU_SECTION")
-					.select(`
-						MealTime,
-						Month,
-						Day,
-						MENU_ITEMS(
-							RECIPES(
-								Name,
-								RECIPE_INGREDIENTS(
-									PrepAdvance,
-									INGREDIENTS(Name)
-								)
-							)
-						)
-					`)
-				.in("MealTime", ["Lunch", "Dinner"]);
+    const future = new Date(today);
+    future.setDate(future.getDate() + 7);
 
-			if (error) {
-				console.error("Supabase error:", error);
-				throw error;
-			}
+    // Fetch menu data
+    const { data, error } = await supabaseClient
+      .from("MENU_SECTION")
+      .select(`
+        MealTime,
+        Month,
+        Day,
+        MENU_ITEMS(
+          RECIPES(
+            Name,
+            RECIPE_INGREDIENTS(
+              PrepAdvance,
+              INGREDIENTS(Name)
+            )
+          )
+        )
+      `)
+      .in("MealTime", ["Lunch", "Dinner"]);
 
-			console.log("ToDo DATA:", data);
-			
-			const filtered = data.filter(entry => {
-				const d = new Date();
-				d.setFullYear(today.getFullYear());
-				d.setMonth(entry.Month - 1);
-				d.setDate(entry.Day);
-				d.setHours(0,0,0,0);
+    if (error) {
+      console.error("Supabase error:", error);
+      throw error;
+    }
 
-				return d >= today && d <= future;
-			});
-			
-			//renderToDo(data);
-			renderToDo(filtered);
+    // Filter to next 7 days
+    const filtered = data.filter(entry => {
+      const d = new Date();
+      d.setFullYear(today.getFullYear());
+      d.setMonth(entry.Month - 1);
+      d.setDate(entry.Day);
+      d.setHours(0,0,0,0);
+      return d >= today && d <= future;
+    });
 
-		} catch (err) {
-			console.error(err);
-			container.innerHTML = '<div class="loading" style="color:red;">Error loading To Do</div>';
-		}
-	};
+    // Process pulls and today's recipes
+    let pulls = [];
+    let todaysRecipes = [];
+
+    filtered.forEach(entry => {
+      entry.MENU_ITEMS?.forEach(item => {
+        const recipe = item.RECIPES;
+        if (!recipe) return;
+
+        const recipeDate = new Date();
+        recipeDate.setFullYear(today.getFullYear());
+        recipeDate.setMonth(entry.Month - 1);
+        recipeDate.setDate(entry.Day);	
+        recipeDate.setHours(0,0,0,0);
+
+        // Today's recipes
+        if (recipeDate.getTime() === today.getTime()) {
+          todaysRecipes.push(recipe);
+        }
+
+        // Pull logic
+        recipe.RECIPE_INGREDIENTS?.forEach(ri => {
+          const ing = ri.INGREDIENTS;
+          const prep = ri?.PrepAdvance || 0;
+          if (prep <= 0) return;
+
+          const pullDate = new Date(recipeDate);
+          pullDate.setDate(pullDate.getDate() - prep);
+
+          if (pullDate.getTime() === today.getTime()) {
+            pulls.push({
+              ingredient: ing.Name,
+              recipe: recipe.Name  
+            });
+          }
+        });
+      });
+    });
+
+    // =========================
+    // BUILD HTML
+    // =========================
+    let html = "";
+
+    // Pull Today Section
+    html += `<div class="grocery-category">Pull Today</div>`;
+    if (pulls.length === 0) {
+      html += `<div class="loading">Nothing to pull today</div>`;
+    } else {
+      pulls.forEach(p => {
+        html += `
+          <div class="grocery-item">
+            ${p.ingredient}
+            <div class="recipe-detail">(for ${p.recipe})</div>
+          </div>
+        `;
+      });
+    }
+
+    // Today's Recipes Section
+    html += `<div class="grocery-category" style="margin-top:15px;">Today's Recipes</div>`;
+    if (todaysRecipes.length === 0) {
+      html += `<div class="loading">No recipes today</div>`;
+    } else {
+      todaysRecipes.forEach(r => {
+        html += `
+          <div class="grocery-item" style="display:flex; justify-content:space-between; align-items:center;">
+            <span>${r.Name}</span>
+            <button onclick="goToRecipe('${encodeURIComponent(r.Name)}')">
+              View Recipe
+            </button>
+          </div>
+        `;
+      });
+    }
+
+    // --- Inventory Deduction Task ---
+    const showDeduction = await shouldShowInventoryDeduction();
+    const isMonday = today.getDay() === 1;
+    
+    if (showDeduction) {
+      html += `
+        <div class="grocery-category" style="margin-top:15px; background-color: ${isMonday ? '#fff3cd' : '#e0e0e0'};">
+          🗓️ Weekly Inventory Task ${isMonday ? '(Monday)' : ''}
+        </div>
+        <div class="grocery-item" style="display:flex; justify-content:space-between; align-items:center;">
+          <span>📦 Take ingredients out of inventory for the upcoming week</span>
+          <button id="deductInventoryBtn" style="padding:6px 12px; background:#d9534f; color:white; border:none; border-radius:4px; cursor:pointer;">
+            🛒 Deduct Now
+          </button>
+        </div>
+        <div class="recipe-detail" style="margin-left:0; margin-top:5px;">
+          ${isMonday ? '✅ Best done today!' : '⚠️ Not yet done this week – click to deduct.'}
+        </div>
+      `;
+    } else {
+      html += `
+        <div class="grocery-category" style="margin-top:15px; background-color: #d4edda;">
+          ✅ Weekly Inventory Task Complete
+        </div>
+        <div class="grocery-item">
+          <span>✔️ Ingredients already deducted for this week</span>
+        </div>
+      `;
+    }
+
+    container.innerHTML = html;
+
+    // Attach event listener to the deduction button if present
+    const deductBtn = document.getElementById('deductInventoryBtn');
+    if (deductBtn) {
+      deductBtn.addEventListener('click', async function() {
+        if (!confirm('Deduct ingredients needed for the upcoming week from inventory?')) return;
+        deductBtn.disabled = true;
+        deductBtn.innerHTML = '⏳ Processing...';
+        try {
+          await window.takeOutInventory();
+          await window.generateToDoToday(); // refresh to show completed state
+          if (typeof window.generateAndDisplayGroceryList === 'function') {
+            window.generateAndDisplayGroceryList(true);
+          }
+        } catch (err) {
+          alert('Error: ' + err.message);
+          deductBtn.disabled = false;
+          deductBtn.innerHTML = '🛒 Deduct Now';
+        }
+      });
+    }
+
+  } catch (err) {
+    console.error(err);
+    container.innerHTML = '<div class="loading" style="color:red;">Error loading To Do</div>';
+  }
+};
+
+// Keep goToRecipe function unchanged
+window.goToRecipe = function(name) {
+  window.location.href = `recipes.html?recipe=${name}`;
+};
 	
 	function renderToDo(data) {
 		const container = document.getElementById("todoContent");

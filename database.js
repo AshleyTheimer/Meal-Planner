@@ -474,7 +474,7 @@ function calculateDateRange(currentDate) {
         console.log("No ingredients to delete.");
         return;
       }
-
+	  
       const inventory = await fetchCurrentInventory();
       const inventoryMap = new Map();
       inventory.forEach(item => {
@@ -503,7 +503,8 @@ function calculateDateRange(currentDate) {
           })
           .eq('ItemID', invItem.ItemID);
       }
-      console.log("Inventory updated!");
+	  await window.setLastInventoryDeductionDate(new Date());
+      console.log("Inventory updated and deduction date recorded!");
     } catch (error) {
       console.error("Error consuming inventory:", error);
     }
@@ -1288,4 +1289,37 @@ window.removeEmptyCategories = async function() {
         console.error('Error in removeEmptyCategories:', error);
         return { success: false, error: error.message, removedCount: 0 };
     }
+};   // <-- Only ONE closing brace + semicolon here
+
+
+// ===============================
+// LAST INVENTORY DEDUCTION TRACKING
+// ===============================
+
+window.getLastInventoryDeductionDate = async function () {
+  try {
+    const { data, error } = await window.supabaseClient
+      .from('SYSTEM_STATE')
+      .select('value')
+      .eq('key', 'last_inventory_deduction')
+      .single();
+    if (error || !data) return null;
+    return new Date(data.value);
+  } catch (e) {
+    console.warn('Could not fetch last deduction date, using localStorage fallback');
+    const stored = localStorage.getItem('lastInventoryDeduction');
+    return stored ? new Date(stored) : null;
+  }
+};
+
+window.setLastInventoryDeductionDate = async function (date) {
+  const dateStr = date.toISOString().split('T')[0];
+  try {
+    await window.supabaseClient
+      .from('SYSTEM_STATE')
+      .upsert({ key: 'last_inventory_deduction', value: dateStr }, { onConflict: 'key' });
+  } catch (e) {
+    console.warn('DB save failed, using localStorage fallback');
+  }
+  localStorage.setItem('lastInventoryDeduction', dateStr);
 };
