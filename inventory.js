@@ -8,6 +8,74 @@ let hasUnsavedChanges = false;
 let originalData = new Map(); // Store original data for comparison
 let categoriesToDelete = [];  // each element: { name, location }
 let decreasedItemIds = new Set();  // ItemIDs that were decreased in the last deduction
+let tableReady = false;
+
+// -------------------------------------------------------------
+// LOCALSTORAGE: Nested structure: location -> category -> ids[]
+// Key: "inventoryRowOrder_v2"
+// -------------------------------------------------------------
+function getSavedRowOrder() {
+    try {
+        const saved = localStorage.getItem('inventoryRowOrder_v2');
+        return saved ? JSON.parse(saved) : {};
+    } catch {
+        return {};
+    }
+}
+
+function saveRowOrder(location, category, itemIdsInOrder) {
+    const allOrders = getSavedRowOrder();
+    if (!allOrders[location]) allOrders[location] = {};
+    allOrders[location][category] = itemIdsInOrder;
+    localStorage.setItem('inventoryRowOrder_v2', JSON.stringify(allOrders));
+}
+
+function initializeMissingOrders(displayData, location) {
+    const savedOrder = getSavedRowOrder();
+    const locationOrders = savedOrder[location] || {};
+    const validIds = new Set(displayData.filter(item => !item.isDummy && item.id != null).map(item => item.id));
+
+    // Clean up any saved IDs that no longer exist (for this location)
+    for (const category in locationOrders) {
+        locationOrders[category] = locationOrders[category].filter(id => validIds.has(id));
+        if (locationOrders[category].length === 0) {
+            delete locationOrders[category];
+        }
+    }
+
+    // Initialize missing categories with current IDs
+    const categories = {};
+    displayData.filter(item => !item.isDummy && item.id != null).forEach(item => {
+        if (!categories[item.category]) categories[item.category] = [];
+        categories[item.category].push(item.id);
+    });
+
+    for (const [cat, ids] of Object.entries(categories)) {
+        if (!locationOrders[cat] || locationOrders[cat].length === 0) {
+            locationOrders[cat] = ids;
+        }
+    }
+
+    savedOrder[location] = locationOrders;
+    localStorage.setItem('inventoryRowOrder_v2', JSON.stringify(savedOrder));
+
+    // --- Migration: if old flat format exists, convert it once ---
+    try {
+        const old = localStorage.getItem('inventoryRowOrder');
+        if (old) {
+            const oldOrders = JSON.parse(old);
+            const newOrders = getSavedRowOrder();
+            if (!newOrders[location]) newOrders[location] = {};
+            for (const [cat, ids] of Object.entries(oldOrders)) {
+                if (!newOrders[location][cat]) {
+                    newOrders[location][cat] = ids;
+                }
+            }
+            localStorage.setItem('inventoryRowOrder_v2', JSON.stringify(newOrders));
+            localStorage.removeItem('inventoryRowOrder'); // clear old key after migration
+        }
+    } catch (e) { /* ignore */ }
+}
 
 // Available units for dropdown
 const AVAILABLE_UNITS = [
@@ -286,43 +354,60 @@ function storeOriginalData(data) {
     data.forEach(item => {
         if (!item.isDummy && item.id) {
             originalData.set(item.id, {
-                Name: item.Name,
-                category: item.category,
-                UnitType: item.UnitType || "Package",
+                Name: (item.Name || '').trim(),
+                category: (item.category || 'Uncategorized').trim(),
+                UnitType: (item.UnitType || 'Package').trim(),
                 NumUnits: Number(item.NumUnits) || 0,
                 NumInUnit: Number(item.NumInUnit) || 0,
                 SurplusPkgs: Number(item.SurplusPkgs) || 0,
                 QtyInPkgs: Number(item.QtyInPkgs) || 0,
                 MinQty: Number(item.MinQty) || 0,
-                location: item.location
+                location: (item.location || 'Miscellaneous').trim()
             });
         }
     });
 }
 
 function checkForUnsavedChanges() {
-    if (!inventoryTable) return false;
+    if (!inventoryTable || !tableReady) return false;
     const currentData = inventoryTable.getData().filter(item => !item.isDummy);
-    if (currentData.length !== originalData.size) return true;
+    
+    if (originalData.size === 0) {
+        storeOriginalData(currentData);
+        return false;
+    }
+    
+    const currentMap = new Map();
     for (const item of currentData) {
-        if (!item.id || !originalData.has(item.id)) return true;
-        const original = originalData.get(item.id);
-        const currentNumUnits = Number(item.NumUnits) || 0;
-        const currentNumInUnit = Number(item.NumInUnit) || 0;
-        const currentSurplusPkgs = Number(item.SurplusPkgs) || 0;
-        const currentQtyInPkgs = Number(item.QtyInPkgs) || 0;
-        const currentMinQty = Number(item.MinQty) || 0;
-        if (original.Name !== item.Name ||
-            original.category !== item.category ||
-            original.UnitType !== item.UnitType ||
-            original.NumUnits !== currentNumUnits ||
-            original.NumInUnit !== currentNumInUnit ||
-            original.SurplusPkgs !== currentSurplusPkgs ||
-            original.QtyInPkgs !== currentQtyInPkgs ||
-            original.MinQty !== currentMinQty) {
+        if (item.id) currentMap.set(item.id, item);
+    }
+    
+    for (const [id, original] of originalData) {
+        if (!currentMap.has(id)) return true; // Deletion detected
+    }
+    
+    for (const [id, item] of currentMap) {
+        if (!originalData.has(id)) return true; // Addition detected
+        
+        const original = originalData.get(id);
+        const normalized = {
+            Name: (item.Name || '').trim(),
+            category: (item.category || 'Uncategorized').trim(),
+            UnitType: (item.UnitType || 'Package').trim(),
+            NumUnits: Number(item.NumUnits) || 0,
+            NumInUnit: Number(item.NumInUnit) || 0,
+            SurplusPkgs: Number(item.SurplusPkgs) || 0,
+            QtyInPkgs: Number(item.QtyInPkgs) || 0,
+            MinQty: Number(item.MinQty) || 0,
+            location: (item.location || 'Miscellaneous').trim() // <--- ADD THIS LINE
+        };
+
+        if (JSON.stringify(original) !== JSON.stringify(normalized)) {
+            console.log('Content mismatch for', item.Name, 'Original:', original, 'Current:', normalized);
             return true;
         }
     }
+    
     return false;
 }
 
@@ -382,7 +467,7 @@ async function saveAllChanges() {
                 location: item.location || 'Miscellaneous',
                 UnitType: item.UnitType || "Package",
                 NumUnits: Number(item.NumUnits) || 0,
-                NumInUnit: Number(item.NumInUnit) || 1,
+                NumInUnit: Number(item.NumInUnit) || 0,
                 SurplusPkgs: Number(item.SurplusPkgs) || 0,
                 QtyInPkgs: Number(item.QtyInPkgs) || 0,
                 MinQty: Number(item.MinQty) || 0
@@ -395,6 +480,7 @@ async function saveAllChanges() {
                 const result = await window.addInventoryItem(processedItem);
                 if (result.success) {
                     changes.push(`✓ Added "${processedItem.Name}"`);
+                    // Update the row with the new ID
                     const rows = inventoryTable.getRows();
                     for (let i = 0; i < rows.length; i++) {
                         const rowData = rows[i].getData();
@@ -404,6 +490,12 @@ async function saveAllChanges() {
                             break;
                         }
                     }
+                    // Update localStorage with new ID (per location)
+                    const saved = getSavedRowOrder();
+                    const locOrders = saved[processedItem.location] || {};
+                    const catOrder = locOrders[processedItem.category] || [];
+                    catOrder.push(result.data.ItemID);
+                    saveRowOrder(processedItem.location, processedItem.category, catOrder);
                 } else {
                     errors.push(`✗ Failed to add "${processedItem.Name}": ${result.error}`);
                 }
@@ -435,6 +527,17 @@ async function saveAllChanges() {
                 const result = await window.deleteInventoryItem(id);
                 if (result.success) {
                     changes.push(`✓ Deleted "${original.Name}"`);
+                    
+                    // --- Remove deleted ID from localStorage order (per location) ---
+                    const saved = getSavedRowOrder();
+                    const locOrders = saved[original.location] || {};
+                    const catOrder = locOrders[original.category] || [];
+                    const updatedOrder = catOrder.filter(itemId => itemId !== id);
+                    if (updatedOrder.length !== catOrder.length) {
+                        locOrders[original.category] = updatedOrder;
+                        saved[original.location] = locOrders;
+                        localStorage.setItem('inventoryRowOrder_v2', JSON.stringify(saved));
+                    }
                 } else {
                     errors.push(`✗ Failed to delete "${original.Name}": ${result.error}`);
                 }
@@ -460,6 +563,15 @@ async function saveAllChanges() {
                         .eq('CatID', category.CatID);
                     if (!deleteError) {
                         changes.push(`✓ Removed category "${cat.name}" at "${cat.location}"`);
+                        // Remove the category key from localStorage for this location
+                        const saved = getSavedRowOrder();
+                        if (saved[cat.location]) {
+                            delete saved[cat.location][cat.name];
+                            if (Object.keys(saved[cat.location]).length === 0) {
+                                delete saved[cat.location];
+                            }
+                            localStorage.setItem('inventoryRowOrder_v2', JSON.stringify(saved));
+                        }
                     } else {
                         errors.push(`✗ Failed to remove category "${cat.name}": ${deleteError.message}`);
                     }
@@ -473,9 +585,12 @@ async function saveAllChanges() {
         const displayData = await getDataWithDummyRows(filteredData, window.currentLocation);
         if (inventoryTable) {
             inventoryTable.setData(displayData);
-            storeOriginalData(displayData.filter(item => !item.isDummy));
-            clearUnsavedChanges();
-            setTimeout(() => attachGroupButtonListeners(), 100);
+            setTimeout(() => {
+                enableCustomDragAndDrop();
+                attachGroupButtonListeners();
+				storeOriginalData(displayData.filter(item => !item.isDummy));
+				clearUnsavedChanges();
+            }, 100);
         }
     } catch (error) {
         console.error('Error saving changes:', error);
@@ -601,7 +716,7 @@ function ingredientEditor(cell, onRendered, success, cancel) {
     const input = document.createElement("input");
     input.type = "text";
     input.placeholder = "Ingredient name";
-    input.value = currentValue;               // <-- Pre-populate with existing name
+    input.value = currentValue;
     input.style.width = "100%";
     input.style.boxSizing = "border-box";
 
@@ -624,7 +739,6 @@ function ingredientEditor(cell, onRendered, success, cancel) {
 
     onRendered(() => {
         input.focus();
-        // Place cursor at the end of the text
         input.setSelectionRange(input.value.length, input.value.length);
         positionSuggestions();
     });
@@ -662,7 +776,7 @@ function ingredientEditor(cell, onRendered, success, cancel) {
                 isCommitting = true;
                 input.value = match.Name;
                 suggestions.style.display = "none";
-                success(match.Name);
+                success(match.Name.trim());
                 setTimeout(() => { isCommitting = false; }, 100);
             });
             suggestions.appendChild(option);
@@ -682,7 +796,7 @@ function ingredientEditor(cell, onRendered, success, cancel) {
                 await loadAllIngredients();
                 input.value = newName;
                 isCommitting = true;
-                success(newName);
+                success(newName.trim());
                 setTimeout(() => { isCommitting = false; }, 100);
             } else {
                 cancel();
@@ -712,19 +826,18 @@ function ingredientEditor(cell, onRendered, success, cancel) {
         }
     });
 
-    const cleanup = () => {
-        if (suggestions && suggestions.parentNode) suggestions.remove();
-    };
+    // Cleanup when editor is destroyed
     onRendered(() => {
-        const destroy = cell.getRow().table.modules.edit.currentCell;
-        if (destroy && destroy.destroyEditor) {
-            const originalDestroy = destroy.destroyEditor;
-            destroy.destroyEditor = function(...args) {
-                cleanup();
-                return originalDestroy.apply(this, args);
+        const row = cell.getRow();
+        if (row && row._row) {
+            const oldDestroy = row._row.destroy;
+            row._row.destroy = function() {
+                if (suggestions && suggestions.parentNode) suggestions.remove();
+                if (oldDestroy) oldDestroy.apply(this, arguments);
             };
         }
     });
+
     return input;
 }
 
@@ -769,14 +882,16 @@ async function addItemToCategory(category) {
         }
     }
     if (firstRealRowIndex !== -1) {
-        const newRowIndex = allRows.indexOf(newRow);
-        if (newRowIndex !== firstRealRowIndex) newRow.move(firstRealRowIndex);
+       const targetRow = allRows[firstRealRowIndex];
+        if (targetRow && targetRow.getElement()) {
+            newRow.move(firstRealRowIndex);
+        }
     }
     setTimeout(() => {
         newRow.scrollTo();
         const nameCell = newRow.getCell('Name');
         if (nameCell) nameCell.edit();
-    }, 200);
+    }, 300); // Increased delay to ensure row is in DOM
 }
 
 async function addNewCategory() {
@@ -801,7 +916,7 @@ async function addNewCategory() {
             .select()
             .single();
         if (error) throw error;
-		await loadCategoriesForLocation(window.currentLocation);
+        await loadCategoriesForLocation(window.currentLocation);
         alert(`Category "${trimmedName}" created in ${location}!`);
         if (hasUnsavedChanges || checkForUnsavedChanges()) {
             const choice = confirm("You have unsaved changes.\n\nPress OK to save and refresh.\nPress Cancel to refresh without saving.");
@@ -858,7 +973,10 @@ async function refreshInventory() {
             inventoryTable.setData(displayData);
             storeOriginalData(displayData.filter(item => !item.isDummy));
             clearUnsavedChanges();
-            setTimeout(() => attachGroupButtonListeners(), 100);
+            setTimeout(() => {
+                attachGroupButtonListeners();
+                enableCustomDragAndDrop();
+            }, 100);
         }
     } catch (error) {
         console.error('Error refreshing inventory:', error);
@@ -928,7 +1046,7 @@ function addInventoryToolbar() {
         <button id="refresh-inventory" class="btn btn-secondary" style="padding: 8px 16px; cursor: pointer; background: #6c757d; color: white; border: none; border-radius: 4px;">🔄 Refresh</button>
         <button id="check-low-inventory" class="btn btn-warning" style="padding: 8px 16px; cursor: pointer; background: #ffc107; color: #333; border: none; border-radius: 4px;">⚠️ Check Low Stock</button>
         <button id="print-table" class="btn btn-secondary" style="padding: 8px 16px; cursor: pointer; background: #17a2b8; color: white; border: none; border-radius: 4px;">🖨️ Print</button>
-		<button id="consume-inventory" class="btn btn-warning" style="padding: 8px 16px; cursor: pointer; background: #d9534f; color: white; border: none; border-radius: 4px;">📦 Consume This Week's Ingredients</button>
+        <button id="consume-inventory" class="btn btn-warning" style="padding: 8px 16px; cursor: pointer; background: #d9534f; color: white; border: none; border-radius: 4px;">📦 Consume This Week's Ingredients</button>
         <span id="last-updated" style="margin-left: auto; font-size: 12px; color: #666;"></span>
     `;
     const tableContainer = document.querySelector('#example-table');
@@ -946,20 +1064,23 @@ function addInventoryToolbar() {
     locationBar.style.display = 'flex';
     locationBar.style.gap = '10px';
     const locations = ['Stock', 'Bakers', 'Cooler', 'Freezer', 'Miscellaneous'];
-    locations.forEach(loc => {
-        const tab = document.createElement('button');
-        tab.textContent = loc;
-        tab.className = 'location-tab';
-        tab.style.padding = '8px 16px';
-        tab.style.cursor = 'pointer';
-        tab.style.backgroundColor = loc === 'Stock' ? '#007bff' : '#f0f0f0';
-        tab.style.color = loc === 'Stock' ? 'white' : '#333';
-        tab.style.border = 'none';
-        tab.style.borderRadius = '4px';
-        tab.style.transition = 'all 0.2s';
-        tab.addEventListener('click', () => switchLocation(loc, tab));
-        locationBar.appendChild(tab);
-    });
+	locations.forEach(loc => {
+		const tab = document.createElement('button');
+		tab.textContent = loc;
+		tab.className = 'location-tab';
+		tab.style.padding = '8px 16px';
+		tab.style.cursor = 'pointer';
+		tab.style.backgroundColor = loc === 'Stock' ? '#007bff' : '#f0f0f0';
+		tab.style.color = loc === 'Stock' ? 'white' : '#333';
+		tab.style.border = 'none';
+		tab.style.borderRadius = '4px';
+		tab.style.transition = 'all 0.2s';
+		tab.addEventListener('click', () => switchLocation(loc, tab));
+		locationBar.appendChild(tab);
+	});
+
+// Disable all tabs initially (call this once, outside the loop)
+enableLocationTabs(false);
     if (tableContainer && tableContainer.parentNode) {
         tableContainer.parentNode.insertBefore(locationBar, tableContainer);
     }
@@ -970,7 +1091,7 @@ function addInventoryToolbar() {
     const addCategoryBtn = document.getElementById('add-category');
     if (addCategoryBtn) {
         addCategoryBtn.addEventListener('click', addNewCategory);
-        addCategoryBtn.disabled = false;
+        addCategoryBtn.disabled = true;
         addCategoryBtn.style.backgroundColor = '#007bff';
         addCategoryBtn.style.cursor = 'pointer';
         addCategoryBtn.title = 'Add a new category';
@@ -1002,58 +1123,58 @@ function addInventoryToolbar() {
         printBtn.parentNode.replaceChild(newPrintBtn, printBtn);
         newPrintBtn.addEventListener('click', () => { if (inventoryTable) inventoryTable.print(false, true); });
     }
-	const consumeBtn = document.getElementById('consume-inventory');
-	if (consumeBtn) {
-		consumeBtn.addEventListener('click', async () => {
-			if (!confirm('This will deduct the ingredients needed for the upcoming week\'s meals from your current inventory.\n\nAre you sure?')) {
-				return;
-			}
+    const consumeBtn = document.getElementById('consume-inventory');
+    if (consumeBtn) {
+        consumeBtn.addEventListener('click', async () => {
+            if (!confirm('This will deduct the ingredients needed for the upcoming week\'s meals from your current inventory.\n\nAre you sure?')) {
+                return;
+            }
 
-			const originalText = consumeBtn.innerHTML;
-			consumeBtn.disabled = true;
-			consumeBtn.innerHTML = '⏳ Processing...';
+            const originalText = consumeBtn.innerHTML;
+            consumeBtn.disabled = true;
+            consumeBtn.innerHTML = '⏳ Processing...';
 
-			try {
-				// 1. Capture FULL inventory BEFORE deduction (all locations)
-				const fullInventoryBefore = await window.fetchInventoryItems();
-				const beforeMap = new Map();
-				fullInventoryBefore.forEach(item => {
-					beforeMap.set(item.id, calculateTotalQuantity(item));
-				});
+            try {
+                // 1. Capture FULL inventory BEFORE deduction (all locations)
+                const fullInventoryBefore = await window.fetchInventoryItems();
+                const beforeMap = new Map();
+                fullInventoryBefore.forEach(item => {
+                    beforeMap.set(item.id, calculateTotalQuantity(item));
+                });
 
-				// 2. Perform the deduction
-				await window.takeOutInventory();
+                // 2. Perform the deduction
+                await window.takeOutInventory();
 
-				// 3. Capture FULL inventory AFTER deduction
-				const fullInventoryAfter = await window.fetchInventoryItems();
-				
-				// 4. Compare and record ALL decreased item IDs (across all locations)
-				decreasedItemIds.clear();
-				fullInventoryAfter.forEach(item => {
-					const beforeQty = beforeMap.get(item.id);
-					const afterQty = calculateTotalQuantity(item);
-					if (beforeQty !== undefined && afterQty < beforeQty) {
-						decreasedItemIds.add(item.id);
-					}
-				});
+                // 3. Capture FULL inventory AFTER deduction
+                const fullInventoryAfter = await window.fetchInventoryItems();
+                
+                // 4. Compare and record ALL decreased item IDs (across all locations)
+                decreasedItemIds.clear();
+                fullInventoryAfter.forEach(item => {
+                    const beforeQty = beforeMap.get(item.id);
+                    const afterQty = calculateTotalQuantity(item);
+                    if (beforeQty !== undefined && afterQty < beforeQty) {
+                        decreasedItemIds.add(item.id);
+                    }
+                });
 
-				console.log('Decreased item IDs (all locations):', Array.from(decreasedItemIds));
+                console.log('Decreased item IDs (all locations):', Array.from(decreasedItemIds));
 
-				// 5. Refresh the current location's table (highlights will be applied via rowFormatter)
-				await refreshInventory();
-				
-				alert('Inventory updated successfully!');
-			} catch (error) {
-				console.error('Failed to consume inventory:', error);
-				alert('Error: ' + error.message);
-			} finally {
-				consumeBtn.disabled = false;
-				consumeBtn.innerHTML = originalText;
-			}
-		});
-	}
-		updateLastUpdated();
-	}
+                // 5. Refresh the current location's table (highlights will be applied via rowFormatter)
+                await refreshInventory();
+                
+                alert('Inventory updated successfully!');
+            } catch (error) {
+                console.error('Failed to consume inventory:', error);
+                alert('Error: ' + error.message);
+            } finally {
+                consumeBtn.disabled = false;
+                consumeBtn.innerHTML = originalText;
+            }
+        });
+    }
+    updateLastUpdated();
+}
 
 function updateAddCategoryButtonState(location) {
     const btn = document.getElementById('add-category');
@@ -1071,6 +1192,10 @@ function updateLastUpdated() {
 }
 
 async function switchLocation(location, activeTabElement) {
+	if (!tableReady) {
+        console.warn('Table not ready yet – please wait');
+        return;
+    }
     if (!inventoryTable) return;
     if (hasUnsavedChanges || checkForUnsavedChanges()) {
         const confirmSwitch = confirm('You have unsaved changes. Switch location and lose changes?');
@@ -1086,29 +1211,57 @@ async function switchLocation(location, activeTabElement) {
         activeTabElement.style.color = 'white';
     }
     window.currentLocation = location;
-	await loadCategoriesForLocation(location);
+    await loadCategoriesForLocation(location);
     const allData = await window.fetchInventoryItems();
     let filteredData = allData.filter(item => item.location === location);
     const displayData = await getDataWithDummyRows(filteredData, location);
-	inventoryTable.setData(displayData);
+
+    // Ensure this location's categories have saved order entries
+    initializeMissingOrders(displayData, location);
+
+    // Apply custom order from localStorage (per location)
+    const savedOrder = getSavedRowOrder();
+    const locationOrder = savedOrder[location] || {};
+
+    displayData.sort((a, b) => {
+        if (a.isDummy && b.isDummy) return 0;
+        if (a.isDummy) return 1;
+        if (b.isDummy) return -1;
+        if (a.category !== b.category) {
+            return a.category.localeCompare(b.category);
+        }
+        const orderArray = locationOrder[a.category] || [];
+        const indexA = orderArray.indexOf(a.id);
+        const indexB = orderArray.indexOf(b.id);
+        if (indexA !== -1 && indexB !== -1) return indexA - indexB;
+        if (indexA !== -1) return -1;
+        if (indexB !== -1) return 1;
+        return (a.Name || '').localeCompare(b.Name || '');
+    });
+
+    inventoryTable.setData(displayData);
     
-    // ✅ Apply highlights to decreased items AFTER rendering
+    // Apply highlights to decreased items AFTER rendering
     setTimeout(() => {
         const rows = inventoryTable.getRows();
         rows.forEach(row => {
             const data = row.getData();
             if (!data.isDummy && data.id && decreasedItemIds.has(data.id)) {
-				row.getElement().style.backgroundColor = '#ffcccc';
+                row.getElement().style.backgroundColor = '#ffcccc';
                 row.getElement().classList.add('quantity-decreased');
-                console.log(`Applied highlight to ${data.id} - ${data.Name}`);
             }
         });
-    }, 50);  // small delay to ensure Tabulator has rendered rows
+        attachGroupButtonListeners();
+        enableCustomDragAndDrop();
+    }, 50);
+	
+	setTimeout(() => {
 
     storeOriginalData(displayData.filter(item => !item.isDummy));
     clearUnsavedChanges();
-    setTimeout(() => attachGroupButtonListeners(), 100);
     updateAddCategoryButtonState(location);
+	
+	}, 50);
 }
 
 // ===============================
@@ -1126,17 +1279,33 @@ async function initInventoryTable() {
         const inventoryData = await window.fetchInventoryItems();
         console.log(`Loaded ${inventoryData.length} inventory items`);
         window.currentLocation = window.currentLocation || 'Stock';
-		await loadCategoriesForLocation(window.currentLocation);
+        await loadCategoriesForLocation(window.currentLocation);
         let filteredData = inventoryData.filter(item => item.location === window.currentLocation);
-        const displayData = await getDataWithDummyRows(filteredData, window.currentLocation);
-        storeOriginalData(displayData.filter(item => !item.isDummy));
-        const tableContainer = document.querySelector('#example-table');
-        if (!tableContainer) {
-            console.error('Table container #example-table not found');
-            return;
-        }
-        if (inventoryTable) inventoryTable.destroy();
-        await loadAllIngredients();
+        let displayData = await getDataWithDummyRows(filteredData, window.currentLocation);
+        
+        // Initialize localStorage for categories
+        initializeMissingOrders(displayData, window.currentLocation);
+
+        // Apply custom order from localStorage
+        const savedOrder = getSavedRowOrder();
+        const locationOrder = savedOrder[window.currentLocation] || {};
+
+        displayData.sort((a, b) => {
+            if (a.isDummy && b.isDummy) return 0;
+            if (a.isDummy) return 1;
+            if (b.isDummy) return -1;
+            if (a.category !== b.category) {
+                return a.category.localeCompare(b.category);
+            }
+            const orderArray = locationOrder[a.category] || [];
+            const indexA = orderArray.indexOf(a.id);
+            const indexB = orderArray.indexOf(b.id);
+            if (indexA !== -1 && indexB !== -1) return indexA - indexB;
+            if (indexA !== -1) return -1;
+            if (indexB !== -1) return 1;
+            return (a.Name || '').localeCompare(b.Name || '');
+        });
+
         inventoryTable = new Tabulator("#example-table", {
             data: displayData,
             layout: "fitColumns",
@@ -1154,6 +1323,7 @@ async function initInventoryTable() {
             pagination: "local",
             paginationSize: 20,
             movableColumns: true,
+            initialSort: [],
             height: "500px",
             columns: [
                 { title: "Name", field: "Name", editor: ingredientEditor, validator: "required", width: 180 },
@@ -1164,22 +1334,21 @@ async function initInventoryTable() {
                 { title: "Pack Size", field: "QtyInPkgs", editor: "number", validator: ["numeric", "min:0"], width: 110, headerTooltip: "Amount of food item contained in a package" },
                 { title: "Unit", field: "UnitType", editor: "select", editorParams: { values: AVAILABLE_UNITS, allowEmpty: false }, width: 100, formatter: (cell) => cell.getValue() || "Package" },
                 { title: "Par Lvl", field: "MinQty", editor: "number", validator: ["numeric", "min:0"], width: 100, headerTooltip: "Minimum number of packages before reorder" },
-				
-    { 
-    title: "Total Qty", 
-    field: "totalQty", 
-    formatter: (cell) => { 
-        const row = cell.getRow().getData(); 
-        const total = calculateTotalQuantity(row); 
-        const unit = row.UnitType || "Package"; 
-        const minQty = Number(row.MinQty) || 0;
-        const lowStockClass = total < minQty ? 'low-stock' : '';
-        return `<strong class="${lowStockClass}">${total} ${unit}</strong>`; 
-    },
-    width: 120, 
-    hozAlign: "center", 
-    headerTooltip: "Total amount of food item in storage"
-},
+                { 
+                    title: "Total Qty", 
+                    field: "totalQty", 
+                    formatter: (cell) => { 
+                        const row = cell.getRow().getData(); 
+                        const total = calculateTotalQuantity(row); 
+                        const unit = row.UnitType || "Package"; 
+                        const minQty = Number(row.MinQty) || 0;
+                        const lowStockClass = total < minQty ? 'low-stock' : '';
+                        return `<strong class="${lowStockClass}">${total} ${unit}</strong>`; 
+                    },
+                    width: 120, 
+                    hozAlign: "center", 
+                    headerTooltip: "Total amount of food item in storage"
+                },
                 { title: "Actions", field: "actions", formatter: (cell) => `<button class="delete-row-btn" data-id="${cell.getRow().getData().id || 'new'}" style="padding: 4px 8px; background-color: #dc3545; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 11px;">Delete</button>`, width: 100, hozAlign: "center", cellClick: (e, cell) => { if (e.target.classList.contains('delete-row-btn')) deleteRowWithConfirm(cell.getRow(), cell.getRow().getData()); } }
             ],
             cellEdited: () => markAsUnsaved(),
@@ -1197,48 +1366,153 @@ async function initInventoryTable() {
             },
             rowDeleted: () => markAsUnsaved(),
             rowFormatter: (row) => {
-				const data = row.getData();
-				if (data.isDummy) {
-					row.getElement().style.opacity = '0.5';
-					row.getElement().style.backgroundColor = '#f9f9f9';
-					row.getElement().style.fontStyle = 'italic';
-					row.getCells().forEach(cell => {
-						cell.getElement().style.backgroundColor = '#f9f9f9';
-						cell.getElement().style.pointerEvents = 'none';
-					});
-				} else if (data.id && decreasedItemIds.has(data.id)) {
-					// Apply red highlight for decreased items
-					row.getElement().classList.add('quantity-decreased');
-				}
-				
-				if (data.id && decreasedItemIds.has(data.id)) {
-					console.log(`Applying highlight to item ${data.id} - ${data.Name}`);
-					row.getElement().classList.add('quantity-decreased');
-					}
-			}
+                const data = row.getData();
+                const rowElement = row.getElement();
+
+                const firstCell = row.getCells()[0];
+                if (firstCell) {
+                    const cellElement = firstCell.getElement();
+                    if (!cellElement.querySelector('.drag-handle')) {
+                        const handle = document.createElement('span');
+                        handle.className = 'drag-handle';
+                        handle.innerHTML = '⋮⋮';
+                        handle.style.cssText = 'display:inline-block; margin-right:8px; cursor:grab; font-size:18px; color:#888; vertical-align:middle;';
+                        cellElement.insertBefore(handle, cellElement.firstChild);
+                    }
+                }
+
+                if (data.isDummy) {
+                    rowElement.classList.add('dummy-row');
+                    rowElement.style.opacity = '0.5';
+                    rowElement.style.backgroundColor = '#f9f9f9';
+                    rowElement.style.fontStyle = 'italic';
+                    row.getCells().forEach(cell => {
+                        cell.getElement().style.backgroundColor = '#f9f9f9';
+                        cell.getElement().style.pointerEvents = 'none';
+                    });
+                } else if (data.id && decreasedItemIds.has(data.id)) {
+                    rowElement.classList.add('quantity-decreased');
+                }
+            }
         });
-		const loadingOverlay = document.getElementById('table-loading-overlay');
-		if (loadingOverlay) {
-			// Hide overlay once the table is fully rendered
-			inventoryTable.on("tableBuilt", function() {
-				loadingOverlay.style.display = 'none';
-			});
-			// Also hide on error (optional)
-			inventoryTable.on("dataLoading", function() {
-				// keep overlay visible
-			});
-			inventoryTable.on("dataLoaded", function() {
-				loadingOverlay.style.display = 'none';
-			});
-		}
-        setTimeout(() => attachGroupButtonListeners(), 100);
+
+		setTimeout(() => {
+        // --- CRITICAL: Store snapshot and mark ready IMMEDIATELY ---
+        const realData = inventoryTable.getData().filter(item => !item.isDummy);
+        storeOriginalData(realData);
+        clearUnsavedChanges();   // also calls storeOriginalData again, but that's fine
+        tableReady = true;
+
+        // Hide loading overlay
+        const loadingOverlay = document.getElementById('table-loading-overlay');
+        if (loadingOverlay) loadingOverlay.style.display = 'none';
+		}, 50);
+
+        // Add toolbar (this creates the location tabs and buttons, all initially disabled)
         addInventoryToolbar();
+
+        // Now that the toolbar exists, enable the UI elements
+        enableLocationTabs(true);
+        const addCatBtn = document.getElementById('add-category');
+        if (addCatBtn) addCatBtn.disabled = false;
+
+        // Attach group button listeners and drag‑and‑drop after a short delay for DOM stability
+        setTimeout(() => {
+            attachGroupButtonListeners();
+            enableCustomDragAndDrop();
+        }, 100);
+
         setupBeforeUnloadWarning();
+
     } catch (error) {
         console.error('Error initializing inventory table:', error);
-		const loadingOverlay = document.getElementById('table-loading-overlay');
-		if (loadingOverlay) loadingOverlay.style.display = 'none';
-		alert('Failed to load inventory data: ' + error.message);
+        const loadingOverlay = document.getElementById('table-loading-overlay');
+        if (loadingOverlay) loadingOverlay.style.display = 'none';
+        alert('Failed to load inventory data: ' + error.message);
+    }
+}
+
+function enableLocationTabs(enable) {
+    const tabs = document.querySelectorAll('.location-tab');
+    tabs.forEach(tab => {
+        if (enable) {
+            tab.removeAttribute('disabled');
+            tab.style.opacity = '1';
+            tab.style.cursor = 'pointer';
+        } else {
+            tab.setAttribute('disabled', 'disabled');
+            tab.style.opacity = '0.5';
+            tab.style.cursor = 'not-allowed';
+        }
+    });
+}
+
+function enableCustomDragAndDrop() {
+    const tableElement = document.querySelector("#example-table");
+    const tbody = tableElement.querySelector(".tabulator-table");
+    if (!tbody) return;
+
+    if (window.inventorySortable) {
+        window.inventorySortable.destroy();
+    }
+
+    window.inventorySortable = new Sortable(tbody, {
+        handle: ".drag-handle",
+        draggable: ".tabulator-row:not(.dummy-row):not(.tabulator-group)",
+        animation: 150,
+        onEnd: function(evt) {
+            const row = inventoryTable.getRow(evt.item);
+            if (!row) return;
+            const data = row.getData();
+            if (data.isDummy) {
+                inventoryTable.setData(inventoryTable.getData());
+                return;
+            }
+
+            // Get the new DOM order of rows
+            const rowElements = Array.from(tbody.querySelectorAll('.tabulator-row'));
+            const newRowDataOrder = rowElements.map(el => {
+                const r = inventoryTable.getRow(el);
+                return r ? r.getData() : null;
+            }).filter(d => d !== null);
+
+            // Reorder Tabulator's internal data to match DOM
+            inventoryTable.setData(newRowDataOrder);
+
+            // Re-apply any necessary styling/highlights
+            setTimeout(() => {
+                const rows = inventoryTable.getRows();
+                rows.forEach(r => {
+                    const d = r.getData();
+                    if (!d.isDummy && d.id && decreasedItemIds.has(d.id)) {
+                        r.getElement().classList.add('quantity-decreased');
+                    }
+                });
+                attachGroupButtonListeners();
+            }, 50);
+
+            // Save the category order based on the updated internal order
+            saveCategoryOrderFromTable(data.category);
+        }
+    });
+}
+
+function saveCategoryOrderFromTable(category) {
+    const rowsInCategory = inventoryTable.getRows().filter(r => {
+        const d = r.getData();
+        return d.category === category && !d.isDummy && d.id != null;
+    });
+    
+    if (rowsInCategory.length === 0) return;
+    
+    // All rows in this category share the same location (by table design)
+    const location = rowsInCategory[0].getData().location;
+    const orderedIds = rowsInCategory.map(r => r.getData().id);
+    const uniqueOrderedIds = [...new Set(orderedIds)];
+    
+    if (uniqueOrderedIds.length > 0) {
+        saveRowOrder(location, category, uniqueOrderedIds);
+        console.log(`Order saved for location "${location}" category "${category}"`, uniqueOrderedIds);
     }
 }
 
@@ -1277,11 +1551,9 @@ if (document.readyState === 'loading') {
 
 // New function for automatic updates
 async function autoRefreshInventory() {
-    // Skip the unsaved changes check because the database was just updated
     try {
         const newData = await window.fetchInventoryItems();
         if (inventoryTable && newData) {
-            // Capture old quantities before updating table
             const oldDataMap = new Map();
             inventoryTable.getData().forEach(item => {
                 if (!item.isDummy) oldDataMap.set(item.id, calculateTotalQuantity(item));
@@ -1290,10 +1562,10 @@ async function autoRefreshInventory() {
             let filteredData = newData.filter(item => item.location === window.currentLocation);
             const displayData = await getDataWithDummyRows(filteredData, window.currentLocation);
             inventoryTable.setData(displayData);
+            setTimeout(() => enableCustomDragAndDrop(), 100);
             storeOriginalData(displayData.filter(item => !item.isDummy));
-            clearUnsavedChanges();  // clear any stale unsaved flag
+            clearUnsavedChanges();
             
-            // Highlight decreased rows
             const newRows = inventoryTable.getData();
             newRows.forEach(item => {
                 if (item.isDummy) return;
@@ -1312,41 +1584,18 @@ async function autoRefreshInventory() {
     }
 }
 
-console.log('inventory.js loaded (corrected)');
-
+console.log('inventory.js loaded (location-specific ordering)');
 
 // ===============================
 // LISTEN FOR MEAL PLAN CHANGES
 // ===============================
 
-// Function to handle meal plan changes
 async function onMealPlanChanged() {
     console.log('Meal plan changed – updating inventory...');
     try {
         await window.takeOutInventory();
-        await refreshInventory();   // or use autoRefreshInventory if you added it
+        await refreshInventory();
     } catch (err) {
         console.error('Failed to update inventory after meal plan change:', err);
     }
 }
-/* 
-// Method 1: BroadcastChannel (modern browsers)
-try {
-    const channel = new BroadcastChannel('meal_plan_updates');
-    channel.onmessage = (event) => {
-        if (event.data && event.data.type === 'MEAL_PLAN_CHANGED') {
-            onMealPlanChanged();
-        }
-    };
-    console.log('Listening for meal plan changes via BroadcastChannel');
-} catch (error) {
-    console.warn('BroadcastChannel not supported, falling back to localStorage');
-    
-    // Method 2: Fallback to localStorage events
-    window.addEventListener('storage', (event) => {
-        if (event.key === 'mealPlanUpdated') {
-            // Only respond if the change came from another tab/window
-            onMealPlanChanged();
-        }
-    });
-} */

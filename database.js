@@ -854,36 +854,55 @@ window.addInventoryItem = async function(itemData) {
         console.error('Supabase client not initialized');
         return { success: false, error: 'Database not connected' };
     }
-    
+
     try {
-        // First, check if ingredient exists – do NOT create it automatically
+        // ---- Ingredient lookup (case‑insensitive, with fallback) ----
         let ingredientId = itemData.IngredientID;
-        
-        if (!ingredientId) {
-            // Look up ingredient by name
-            const { data: existingIngredient, error: lookupError } = await window.supabaseClient
+        if (!ingredientId && itemData.Name) {
+            const searchName = itemData.Name.trim();
+            console.log('Looking up ingredient:', searchName);
+
+            // 1. Try exact case‑insensitive match
+            let { data: ingredient, error } = await window.supabaseClient
                 .from('INGREDIENTS')
                 .select('IngredientID')
-                .eq('Name', itemData.Name)
-                .maybeSingle();  // Use maybeSingle to avoid error when not found
-            
-            if (lookupError) {
-                console.error('Error looking up ingredient:', lookupError);
-                return { success: false, error: lookupError.message };
+                .ilike('Name', searchName)
+                .maybeSingle();
+
+            // 2. If not found, try broader pattern match (e.g., "Broccoli, raw" vs "Broccoli")
+            if (!ingredient && !error) {
+                const result = await window.supabaseClient
+                    .from('INGREDIENTS')
+                    .select('IngredientID')
+                    .ilike('Name', `%${searchName}%`)
+                    .limit(1);
+                ingredient = result.data?.[0];
+                error = result.error;
             }
-            
-            if (existingIngredient) {
-                ingredientId = existingIngredient.IngredientID;
+
+            if (error) {
+                console.error('Error looking up ingredient:', error);
+                return { success: false, error: error.message };
+            }
+
+            if (ingredient) {
+                ingredientId = ingredient.IngredientID;
             } else {
-                // Ingredient does not exist – reject
-                return { 
-                    success: false, 
-                    error: `Ingredient "${itemData.Name}" does not exist. Please add it first using the "Add New Ingredient" option.` 
+                // Helpful error – list available ingredients
+                const { data: allNames } = await window.supabaseClient
+                    .from('INGREDIENTS')
+                    .select('Name')
+                    .order('Name');
+                const nameList = allNames?.map(i => i.Name).join(', ') || 'none';
+                console.error('Available ingredients:', nameList);
+                return {
+                    success: false,
+                    error: `Ingredient "${searchName}" does not exist. Available: ${nameList.substring(0, 200)}...`
                 };
             }
         }
-        
-        // Get category ID (same as before)
+
+        // ---- Category lookup / creation (unchanged) ----
         let catId = itemData.CatID;
         if (!catId && itemData.category) {
             const { data: category } = await window.supabaseClient
@@ -892,20 +911,16 @@ window.addInventoryItem = async function(itemData) {
                 .eq('Name', itemData.category)
                 .eq('DefaultLocation', itemData.location)
                 .maybeSingle();
-            
+
             if (category) {
                 catId = category.CatID;
             } else {
-                // Create new category for this location if needed
                 const { data: newCategory, error: catError } = await window.supabaseClient
                     .from('INVENTORY_CATEGORIES')
-                    .insert([{ 
-                        Name: itemData.category, 
-                        DefaultLocation: itemData.location 
-                    }])
+                    .insert([{ Name: itemData.category, DefaultLocation: itemData.location }])
                     .select()
                     .single();
-                
+
                 if (catError) {
                     console.error('Error creating category:', catError);
                 } else {
@@ -913,8 +928,8 @@ window.addInventoryItem = async function(itemData) {
                 }
             }
         }
-        
-        // Insert inventory item
+
+        // ---- Insert the inventory item ----
         const { data, error } = await window.supabaseClient
             .from('INVENTORY_ITEMS')
             .insert([{
@@ -931,15 +946,15 @@ window.addInventoryItem = async function(itemData) {
             }])
             .select()
             .single();
-        
+
         if (error) {
             console.error('Error adding inventory item:', error);
             return { success: false, error: error.message };
         }
-        
+
         console.log('Inventory item added successfully:', data);
         return { success: true, data };
-        
+
     } catch (error) {
         console.error('Error in addInventoryItem:', error);
         return { success: false, error: error.message };
@@ -969,7 +984,7 @@ window.updateInventoryItem = async function(itemId, updates) {
         // Always update LastUpdate
         updateData.LastUpdate = new Date().toISOString().split('T')[0];
         
-        // 🟢 Handle category change (same as before)
+        // Handle category change (same as before)
         if (updates.category) {
             let location = updates.location;
             if (!location) {
@@ -1002,22 +1017,20 @@ window.updateInventoryItem = async function(itemId, updates) {
             }
         }
         
-        // 🟢 Handle ingredient name change → change IngredientID, never rename the ingredient
+        // Handle ingredient name change → change IngredientID, never rename the ingredient
         if (updates.Name) {
-            // Look up the ingredient ID for the new name
-            const { data: ingredient, error: lookupError } = await window.supabaseClient
-                .from('INGREDIENTS')
-                .select('IngredientID')
-                .eq('Name', updates.Name)
-                .single();
-            
-            if (lookupError || !ingredient) {
-                return { success: false, error: `Ingredient "${updates.Name}" does not exist. Please add it first using the "Add New Ingredient" button.` };
-            }
-            
-            // Update the inventory item's IngredientID
-            updateData.IngredientID = ingredient.IngredientID;
-        }
+		const trimmedName = updates.Name.trim();
+		const { data: ingredient, error: lookupError } = await window.supabaseClient
+			.from('INGREDIENTS')
+			.select('IngredientID')
+			.ilike('Name', trimmedName)   // ← case‑insensitive
+			.maybeSingle();
+
+		if (lookupError || !ingredient) {
+			return { success: false, error: `Ingredient "${trimmedName}" does not exist.` };
+		}
+		updateData.IngredientID = ingredient.IngredientID;
+	}
         
         // Update inventory item
         const { data, error } = await window.supabaseClient
