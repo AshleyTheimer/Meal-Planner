@@ -1328,12 +1328,12 @@ async function initInventoryTable() {
             columns: [
                 { title: "Name", field: "Name", editor: ingredientEditor, validator: "required", width: 180 },
                 { title: "Category", field: "category", editor: "select", editorParams: { values: currentCategoryOptions, allowEmpty: false }, width: 120, editable: true },
-                { title: "Full Cases", field: "NumUnits", editor: "number", validator: ["required", "numeric", "min:0"], width: 140, headerTooltip: "Number of full containers/boxes that contain packages of ingredients" },
-                { title: "#Pkgs in Case", field: "NumInUnit", editor: "number", validator: ["numeric", "min:0"], width: 165, headerTooltip: "Number of packages in a case (e.g., 24 cans per case)" },
-                { title: "Surplus Pkgs", field: "SurplusPkgs", editor: "number", validator: ["numeric", "min:0"], width: 130, headerTooltip: "Extra packages beyond full cases" },
-                { title: "Pack Size", field: "QtyInPkgs", editor: "number", validator: ["numeric", "min:0"], width: 110, headerTooltip: "Amount of food item contained in a package" },
+                { title: "Full Cases", field: "NumUnits", editor: "number", editorParams: {step: "any"}, validator: ["required", "numeric", "min:0"], width: 140, headerTooltip: "Number of full containers/boxes that contain packages of ingredients" },
+                { title: "#Pkgs in Case", field: "NumInUnit", editor: "number", editorParams: {step: "any"}, validator: ["required", "numeric", "min:0"], width: 165, headerTooltip: "Number of packages in a case (e.g., 24 cans per case)" },
+                { title: "Surplus Pkgs", field: "SurplusPkgs", editor: "number", editorParams: {step: "any"}, validator: ["required", "numeric", "min:0"], width: 130, headerTooltip: "Extra packages beyond full cases" },
+                { title: "Pack Size", field: "QtyInPkgs", editor: "number", editorParams: {step: "any"}, validator: ["required", "numeric", "min:0"], width: 110, headerTooltip: "Amount of food item contained in a package" },
                 { title: "Unit", field: "UnitType", editor: "select", editorParams: { values: AVAILABLE_UNITS, allowEmpty: false }, width: 100, formatter: (cell) => cell.getValue() || "Package" },
-                { title: "Par Lvl", field: "MinQty", editor: "number", validator: ["numeric", "min:0"], width: 100, headerTooltip: "Minimum number of packages before reorder" },
+                { title: "Par Lvl", field: "MinQty", editor: "number", editorParams: {step: "any"}, validator: ["required", "numeric", "min:0"], width: 100, headerTooltip: "Minimum number of packages before reorder" },
                 { 
                     title: "Total Qty", 
                     field: "totalQty", 
