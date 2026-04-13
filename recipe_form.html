@@ -3,15 +3,7 @@
 <head>
     <title>Recipe Entry Form</title>
     <style>
-       /* body {
-            font-family: Arial, sans-serif;
-        }
-
-        .ingredient-row {
-            margin-bottom: 10px;
-        } */
-
-        .ingredient-row input,
+		.ingredient-row input,
         .ingredient-row select {
             margin-right: 5px;
         }
@@ -19,9 +11,6 @@
         #directions {
             width: 100%;
             height: 150px;
-        }
-        #portions {
-            width: 100%;
         }
 
         button {
@@ -50,6 +39,10 @@
 
         .suggestion-item:hover {
             background-color: #eee;
+        }
+        
+        button {
+            margin-top: 10px;
         }
 
         .remove-btn {
@@ -170,43 +163,45 @@
 	<div style="margin: 15px;">
 		<button onclick="history.back()">← Back to Recipes</button>
 	</div>
-  
-<form id="recipeForm">
-    <h2>Enter a Recipe</h2>
-    <input name="recipeName" id="recipeName" placeholder="Recipe Name" required>
-    
-    <input name="servings" id="servings" placeholder="Serves" required>
-    
-    <br><br>
-    <textarea name="portions" id="portions" placeholder="Portions Per Person"></textarea>
-    
-    <p>Meal Type:</p>
-    <input type="radio" id="breakfast" name="MealType" value="Breakfast" required>
-    <label for="html">Breakfast</label><br>
-    <input type="radio" id="lunch" name="MealType" value="Lunch" required>
-    <label for="html">Lunch</label><br>
-    <input type="radio" id="dinner" name="MealType" value="Dinner" required>
-    <label for="html">Dinner</label><br>
-    <input type="radio" id="dessert" name="MealType" value="Dessert" required>
-    <label for="html">Dessert</label><br>
-    <input type="radio" id="side" name="MealType" value="Side" required>
-    <label for="html">Side</label><br>
-    <input type="radio" id="drink" name="MealType" value="Drink" required>
-    <label for="html">Drink</label><br>
+ 
+<div class="container">
+	<form id="recipeForm">
+		<h2>Enter a Recipe</h2>
+		<input name="recipeName" id="recipeName" placeholder="Recipe Name" required>
+		
+		<input name="servings" id="servings" placeholder="Serves" required>
+		
+		<br><br>
+		<textarea name="portions" id="portions" placeholder="Portions Per Person"></textarea>
+		
+		<p>Meal Type:</p>
+		<input type="radio" id="breakfast" name="MealType" value="Breakfast" required>
+		<label for="html">Breakfast</label><br>
+		<input type="radio" id="lunch" name="MealType" value="Lunch" required>
+		<label for="html">Lunch</label><br>
+		<input type="radio" id="dinner" name="MealType" value="Dinner" required>
+		<label for="html">Dinner</label><br>
+		<input type="radio" id="dessert" name="MealType" value="Dessert" required>
+		<label for="html">Dessert</label><br>
+		<input type="radio" id="side" name="MealType" value="Side" required>
+		<label for="html">Side</label><br>
+		<input type="radio" id="drink" name="MealType" value="Drink" required>
+		<label for="html">Drink</label><br>
 
-    <h3>Ingredients</h3>
-    <div id="ingredientsContainer"></div>
+		<h3>Ingredients</h3>
+		<div id="ingredientsContainer"></div>
 
-    <button type="button" onclick="addIngredientRow()">Add Ingredient</button>
+		<button type="button" onclick="addIngredientRow()">Add Ingredient</button>
 
-    <h3>Directions</h3>
-    <textarea name="directions" id="directions"
-        placeholder="Enter directions here..." required></textarea>
+		<h3>Directions</h3>
+		<textarea name="directions" id="directions"
+			placeholder="Enter directions here..." required></textarea>
 
-    <br><br>
-    <button type="submit">Submit</button>
+		<br><br>
+		<button type="submit">Submit</button>
 
-</form>
+	</form>
+</div>
 
 <!-- Modal -->
 <div id="ingredientModal" class="modal">
@@ -578,7 +573,7 @@
 
             recipeForm.reset();
             
-            console.log("Recipe and ingredients inserted:", recipeData, ingredientData);
+            console.log("Recipe and ingredients inserted:", recipeData);
 
             alert("Recipe saved!");
         } catch (err) {
