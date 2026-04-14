@@ -519,11 +519,12 @@ function updateCalendarTitle() {
     rangeStr = `${formatMonthDay(start)}, ${start.getFullYear()} – ${formatMonthDay(end)}, ${end.getFullYear()}`;
   }
 
-  const newTitle = `${seasonName} cycle. Week ${weekNumber}: ${rangeStr}`;
+  const newTitle = `${rangeStr}\n<div style="font-size:0.6em;">${seasonName} Cycle: Week ${weekNumber}</div>`;
+
 
   const titleEl = document.querySelector(".fc-toolbar-title");
   if (titleEl) {
-    titleEl.innerText = newTitle;
+    titleEl.innerHTML = newTitle;
   }
 }
 

@@ -12,6 +12,13 @@
 href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css">
 
 <style>
+  body {
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+  }
+  
+  .fc .fc-toolbar-title {text-align: center}
 
 /* ========================= */
 /*      MEAL ROW COLORS      */
@@ -165,7 +172,10 @@ href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css">
 <div id="calendar"></div>
 </div>
 
-<button id="printCalendar">Print Calendar</button>
+<div style="display: flex; width: 98%; justify-content: flex-start;">
+  <button id="printCalendar">Print Calendar</button>
+</div>
+
 
 <!-- ========================= -->
 <!-- FOOD EDIT MODAL -->

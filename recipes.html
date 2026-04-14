@@ -447,13 +447,18 @@ async function get_recipe_ingredients_nutrition(recipeID) {
 		displayRecipe(recipe, nutrition, ingredients);
 	}
 	
-	function getPeopleCount(defaultServings) {
+	async function getPeopleCount(defaultServings) {
 
-		const savedPeople = localStorage.getItem("peopleEating");
+		const { data, error } = await window.supabaseClient
+				.from("DIET_TYPES")
+				.select("CurrentServings")
+				.eq("Name", "Regular")
+				.single();
 
-		if (savedPeople) {
-			return parseInt(savedPeople);
-		}
+			if (!error && data?.CurrentServings) {
+				console.log("current serv:", data.CurrentServings);
+				return data.CurrentServings;
+			}
 
 		return defaultServings;
 	}
@@ -462,7 +467,7 @@ async function get_recipe_ingredients_nutrition(recipeID) {
 	// ===============================
 	// Display Recipe
 	// ===============================
-	function displayRecipe(recipe, nutrition, ingredients) {
+	async function displayRecipe(recipe, nutrition, ingredients) {
 
 		const container = document.getElementById("recipeDisplay");
 		container.style.display = "block";
@@ -470,6 +475,8 @@ async function get_recipe_ingredients_nutrition(recipeID) {
 		const ingredientList = ingredients.map(item => `
 			<li>${decimalToFraction(item.BaseQtyNeed)} ${item.Unit} ${item.INGREDIENTS.Name}</li>
 		`).join("");
+		
+		const peopleCount = await getPeopleCount(recipe.BaseServings);
 
 		container.innerHTML = `
 			<div id="printArea" style="border:1px solid black; padding:20px; max-width:600px;">
@@ -477,7 +484,7 @@ async function get_recipe_ingredients_nutrition(recipeID) {
 				<p><strong>Category:</strong> ${recipe.Category}</p>
 				<p>
 				<strong>Servings:</strong> 
-				<input type="number" id="servingInput" value="${getPeopleCount(recipe.BaseServings)}" min="1" style="width:60px;">
+				<input type="number" id="servingInput" value="${peopleCount}" min="1" style="width:60px;">
 				<button onclick="scaleIngredients(${recipe.RecipeID}, ${recipe.BaseServings})">Scale</button>
 				</p>
 
@@ -541,14 +548,13 @@ async function get_recipe_ingredients_nutrition(recipeID) {
 	async function scaleIngredients(recipeID, baseServings) {
 
 		const newServings = document.getElementById("servingInput").value;
-
-		const scaleFactor = parseFloat(newServings);
+    	const scaleFactor = parseFloat(newServings);
 
 		const { data, error } = await window.supabaseClient
-        .rpc("scale_recipe_ingredients", {
-            givenrecipeid: recipeID,
-            scalefactor: scaleFactor
-		});
+			.rpc("scale_recipe_ingredients", {
+				givenrecipeid: recipeID,
+				scalefactor: scaleFactor
+			});
 
 		if (error) {
 			console.error(error);
@@ -556,16 +562,18 @@ async function get_recipe_ingredients_nutrition(recipeID) {
 		}
 
 		const list = document.getElementById("ingredientList");
-		
+
 		const items = data.map(ing => {
 			const scaled = isConvertable(ing.scaledqty, ing.unit);
+
 			return `<li>
-				${decimalToFraction(scaled.quantity)} ${scaled.unit} ${ing.ingredientname}
+				${scaled.quantity} ${scaled.unit} ${ing.ingredientname}
 			</li>`;
 		}).join("");
 
 		list.innerHTML = items;
 	}
+	
 	
 	// ========== FIX: Handle recipe from URL ==========
 const params = new URLSearchParams(window.location.search);

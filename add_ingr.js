@@ -37,8 +37,8 @@ function openModal() {
 }
 
 function closeModal() {
-    clearIngredientModal();
     document.getElementById("ingredientModal").style.display = "none";
+    clearIngredientModal();
 }
 
 
