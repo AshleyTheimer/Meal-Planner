@@ -579,7 +579,7 @@
 
 	async function loadIngredientForEditing(ingredientId) {
 		try {
-			currentEditingIngredientId = ingredientId; // 👈 store ID
+			currentEditingIngredientId = ingredientId; // store ID
 
 			const { data, error } = await window.supabaseClient
 				.from("INGREDIENTS")
@@ -916,7 +916,7 @@
 					input.value = match.Name;
 					results.innerHTML = "";
 
-					showIngredientForm(); // 👈 KEY
+					showIngredientForm(); 
 					loadIngredientForEditing(match.IngredientID);
 				};
 
