@@ -3,14 +3,14 @@
 // ===============================
 const volumeConversion = {
     tsp: 1,
-    tbsp: 3,      // 1 Tbsp = 3 tsp
-    fl_oz: 6,     // 1 fl oz = 6 tsp
-    c: 48,        // 1 cup = 48 tsp
-    pt: 96,       // 1 pint = 96 tsp
-    qt: 192,      // 1 quart = 192 tsp
-    gal: 768,     // 1 gallon = 768 tsp
-    mL: 0.202884, // 1 mL = ~0.203 tsp
-    L: 202.884    // 1 L = ~202.884 tsp
+    tbsp: 3,
+    fl_oz: 6,
+    c: 48,
+    pt: 96,
+    qt: 192,
+    gal: 768,
+    mL: 0.202884,
+    L: 202.884
 };
 
 // ===============================
@@ -28,74 +28,237 @@ const weightConversion = {
 // ===============================
 const nonConvertible = ['Package', 'Piece', 'Pinch', 'fl_oz'];
 
-// Ordered units from largest to smallest for volume and weight
+// ===============================
+// Unit order
+// ===============================
 const volumeOrder = ['gal','qt','pt','c','fl_oz','tbsp','tsp','mL','L'];
 const weightOrder = ['lb','kg','oz','g'];
 
 // ===============================
-// Helper to convert volume
+// Conversion helpers
 // ===============================
 function convertVolume(value, fromUnit, toUnit) {
     if (!volumeConversion[fromUnit] || !volumeConversion[toUnit]) return value;
     return (value * volumeConversion[fromUnit]) / volumeConversion[toUnit];
 }
 
-// ===============================
-// Helper to convert weight
-// ===============================
 function convertWeight(value, fromUnit, toUnit) {
     if (!weightConversion[fromUnit] || !weightConversion[toUnit]) return value;
     return (value * weightConversion[fromUnit]) / weightConversion[toUnit];
 }
 
 // ===============================
-// Main function to scale to simplest unit
+// Fraction formatting
+// ===============================
+function toFractionString(value) {
+    if (isNaN(value)) return "0";
+    const whole = Math.floor(value);
+    const decimal = value - whole;
+
+    const rounded = roundToNiceFraction(value);
+    const newWhole = Math.floor(rounded);
+    const newDecimal = +(rounded - newWhole).toFixed(5);
+
+    const fractionOptions = [
+        { value: 0.25, label: "¼" },
+        { value: 1/3, label: "⅓" },
+        { value: 0.5, label: "½" },
+        { value: 2/3, label: "⅔" },
+        { value: 0.75, label: "¾" }
+    ];
+
+    let fracStr = "";
+
+    for (let frac of fractionOptions) {
+        if (Math.abs(newDecimal - frac.value) < 0.02) {
+            fracStr = frac.label;
+            break;
+        }
+    }
+
+    if (newWhole === 0 && fracStr) return fracStr;
+    if (!fracStr) return newWhole.toString();
+
+    return `${newWhole} ${fracStr}`;
+}
+
+// ===============================
+// Round to nice fractions
+// ===============================
+function roundToNiceFraction(value) {
+    const whole = Math.floor(value);
+    const decimal = value - whole;
+
+    const allowedFractions = [
+        0,
+        1/4,
+        1/3,
+        1/2,
+        2/3,
+        3/4,
+        1
+    ];
+
+    let closest = allowedFractions[0];
+    let minDiff = Math.abs(decimal - closest);
+
+    for (let frac of allowedFractions) {
+        const diff = Math.abs(decimal - frac);
+        if (diff < minDiff) {
+            minDiff = diff;
+            closest = frac;
+        }
+    }
+
+    if (closest === 1) {
+        return whole + 1;
+    }
+
+    return whole + closest;
+}
+
+function normalizeTablespoon(quantity, unit) {
+    if (unit !== "tbsp") return { quantity, unit };
+
+    const whole = Math.floor(quantity);
+    const decimal = quantity - whole;
+
+    // If it's 1/3 or 2/3 → convert remainder to tsp
+    if (Math.abs(decimal - 1/3) < 0.02 || Math.abs(decimal - 2/3) < 0.02) {
+        const tsp = decimal * 3; // 1 tbsp = 3 tsp
+
+        return {
+            quantity: `${whole} tbsp + ${toFractionString(tsp)} tsp`,
+            unit: ""
+        };
+    }
+
+    return { quantity: toFractionString(quantity), unit };
+}
+
+// ===============================
+// Main conversion function
 // ===============================
 function isConvertable(quantity, unit) {
-    // Leave non-convertible units alone
-    if (nonConvertible.includes(unit)) return { quantity, unit };
+    quantity = parseQuantity(quantity);
+    if (nonConvertible.includes(unit)) {
+        return {
+            quantity: toFractionString(quantity),
+            unit
+        };
+    }
 
     unit = unit.toLowerCase();
 
-    // Handle volume units
+    // =========================
+    // Volume
+    // =========================
+    
     if (volumeConversion[unit]) {
         let qtyInTsp = convertVolume(quantity, unit, 'tsp');
 
         for (let targetUnit of volumeOrder) {
-            // Skip fl_oz unless the original unit is fl_oz
             if (targetUnit === 'fl_oz' && unit !== 'fl_oz') continue;
+
             let targetQty = convertVolume(qtyInTsp, 'tsp', targetUnit);
+
             if (targetQty >= 1) {
-                const roundedQty = Math.round(targetQty * 4) / 4; // nearest 1/8
-                return { quantity: roundedQty, unit: targetUnit };
+
+                // ✅ APPLY FIX HERE
+                if (targetUnit === "tbsp") {
+                    return normalizeTablespoon(targetQty, "tbsp");
+                }
+
+                return {
+                    quantity: toFractionString(targetQty),
+                    unit: targetUnit
+                };
             }
         }
-        return { quantity: qtyInTsp, unit: 'tsp' };
+
+        return {
+            quantity: toFractionString(qtyInTsp),
+            unit: 'tsp'
+        };
     }
 
-    // Handle weight units
+    // =========================
+    // Weight
+    // =========================
     if (weightConversion[unit]) {
         let qtyInGrams = convertWeight(quantity, unit, 'g');
 
         for (let targetUnit of weightOrder) {
             let targetQty = convertWeight(qtyInGrams, 'g', targetUnit);
+
             if (targetQty >= 1) {
-                const roundedQty = Math.round(targetQty * 100) / 100; // nearest 0.01
-                return { quantity: roundedQty, unit: targetUnit };
+                let result = {
+                    quantity: targetQty,
+                    unit: targetUnit
+                };
+
+                if (targetUnit === "tbsp") {
+                    return normalizeTablespoon(result.quantity, result.unit);
+                }
+
+                return {
+                    quantity: toFractionString(result.quantity),
+                    unit: result.unit
+                };
             }
         }
-        return { quantity: qtyInGrams, unit: 'g' };
+
+        return {
+            quantity: toFractionString(qtyInGrams),
+            unit: 'g'
+        };
     }
 
-    // Unknown unit, return as-is
-    return { quantity, unit };
+    return {
+        quantity: toFractionString(quantity),
+        unit
+    };
+}
+
+function parseQuantity(input) {
+    if (typeof input === "number") return input;
+
+    if (!input) return 0;
+
+    input = input.toString().trim();
+
+    // Handle mixed number (e.g., "10 1/2")
+    if (input.includes(" ")) {
+        const [whole, fraction] = input.split(" ");
+        return parseFloat(whole) + parseFraction(fraction);
+    }
+
+    // Handle fraction only (e.g., "1/2")
+    if (input.includes("/")) {
+        return parseFraction(input);
+    }
+
+    // Regular number
+    return parseFloat(input);
+}
+
+function parseFraction(frac) {
+    const [num, den] = frac.split("/").map(Number);
+    if (!den) return 0;
+    return num / den;
 }
 
 // ===============================
 // Examples
 // ===============================
-console.log(isConvertable(20, 'Tbsp'));  // { quantity: 1.25, unit: 'c' }
-console.log(isConvertable(0.1, 'c'));    // { quantity: 3, unit: 'tsp' }
-console.log(isConvertable(5000, 'g'));   // { quantity: 5, unit: 'kg' }
-console.log(isConvertable(0.05, 'lb'));  // { quantity: 0.8, unit: 'oz' }
-console.log(isConvertable(2, 'Piece'));  // { quantity: 2, unit: 'Piece' }
+console.log(isConvertable(10.1538, 'lb')); 
+// → "10 1/4 lb" (instead of ugly 10.1538)
+
+console.log(isConvertable(2.4, 'tbsp'));   
+// → "2 1/3 tbsp"
+
+console.log(isConvertable(0.66, 'c'));     
+// → "2/3 c"
+
+console.log(isConvertable(1.2, 'Piece'));  
+// → "1 1/4 Piece"

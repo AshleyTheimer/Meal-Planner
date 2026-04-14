@@ -543,32 +543,30 @@ async function get_recipe_ingredients_nutrition(recipeID) {
 		const newServings = document.getElementById("servingInput").value;
     	const scaleFactor = parseFloat(newServings);
 
-		const scaleFactor = parseFloat(newServings);
-
 		const { data, error } = await window.supabaseClient
-        .rpc("scale_recipe_ingredients", {
-            givenrecipeid: recipeID,
-            scalefactor: scaleFactor
-		});
+			.rpc("scale_recipe_ingredients", {
+				givenrecipeid: recipeID,
+				scalefactor: scaleFactor
+			});
 
 		if (error) {
 			console.error(error);
 			return;
 		}
 
-		    const list = document.getElementById("ingredientList");
+		const list = document.getElementById("ingredientList");
 
-			const items = data.map(ing => {
-				const scaled = isConvertable(ing.scaledqty, ing.unit);
+		const items = data.map(ing => {
+			const scaled = isConvertable(ing.scaledqty, ing.unit);
 
-				return `<li>
-					${scaled.quantity} ${scaled.unit} ${ing.ingredientname}
-				</li>`;
-			}).join("");
+			return `<li>
+				${scaled.quantity} ${scaled.unit} ${ing.ingredientname}
+			</li>`;
+		}).join("");
 
-			list.innerHTML = items;
-		}
+		list.innerHTML = items;
 	}
+	
 	
 	// ========== FIX: Handle recipe from URL ==========
 const params = new URLSearchParams(window.location.search);
