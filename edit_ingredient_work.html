@@ -3,20 +3,19 @@
 <head>
     <title>Edit Recipe Form</title>
     <style>
-        /* body {
-            font-family: Arial, sans-serif;
-        }
-
-        .ingredient-row {
-            margin-bottom: 10px;
-        } */
 		
-		
-		#searchRecipeName {
+		#searchRecipeName,
+		#searchIngredientName {
 			width: 300px;
+			max-width: 100%;
+		}
+
+		#ingredientResults {
+			text-align: left; /* keeps dropdown readable */
+			float: right;
+			clear: both;
 		}
 		
-
         .ingredient-row input,
         .ingredient-row select {
             margin-right: 5px;
@@ -141,44 +140,54 @@
 		.top-section {
 			display: flex;
 			justify-content: space-between;
-			margin: 20px;
-		}
-		
-		.search-box:first-child{
-			margin-right: auto;
-		}
-		
-		.search-box:last-child {
-			margin-left: auto;
+			align-items: flex-start;
+			width: 100%;
+			padding: 20px 24px 0;
+			box-sizing: border-box;
 		}
 
 		.search-box {
-			width: 40%;
+			width: 420px;
 		}
-		
+
+		.search-box:first-child {
+			margin-right: auto;
+		}
+
+		.search-box:last-child {
+			margin-left: auto;
+			margin-right: 12px;
+		}
+
 		.search-box h2 {
 			text-align: center;
 		}
 
-		.form-container {
+		#formContainer {
 			display: flex;
 			justify-content: center;
 			margin-top: 40px;
-		}
-		
-		.form-container form {
-			width: 820px;
-			max-width: 95%;
+			width: 100%;
 		}
 
-		/* Centered form styling */
-		.form-container form {
-			width: 500px;
+		.recipe-form-card {
+			width: 800px;
+			max-width: 95%;
 			background: white;
 			padding: 20px;
 			border-radius: 8px;
 			box-shadow: 0 0 10px rgba(0,0,0,0.1);
 		}
+
+		.ingredient-form-card {
+			width: 500px;
+			max-width: 95%;
+			background: white;
+			padding: 20px;
+			border-radius: 8px;
+			box-shadow: 0 0 10px rgba(0,0,0,0.1);
+		}
+		
 
     </style>
     <!-- This is a CDN link to the Supabase JavaScript library -->
@@ -439,28 +448,29 @@
 	========================= */
 	function showRecipeForm() {
 		document.getElementById("formContainer").innerHTML = `
-			<form id="editRecipeForm">
+			<form id="editRecipeForm" class="recipe-form-card">
 				<h3>Edit the Recipe</h3>
-				<input type = "text" name="editRecipeName" id="editRecipeName" placeholder="Recipe Name" required>
-				
-				<input type = "number" name="editServings" id="editServings" placeholder="Serves" required>
-				
+
+				<input type="text" name="editRecipeName" id="editRecipeName" placeholder="Recipe Name" required>
+
+				<input type="number" name="editServings" id="editServings" placeholder="Serves" required>
+
 				<br><br>
 				<textarea name="portions" id="portions" placeholder="Portions Per Person"></textarea>
-				
+
 				<p>Meal Type:</p>
 				<input type="radio" id="breakfast" name="MealType" value="Breakfast" required>
-				<label for="html">Breakfast</label><br>
+				<label for="breakfast">Breakfast</label><br>
 				<input type="radio" id="lunch" name="MealType" value="Lunch" required>
-				<label for="html">Lunch</label><br>
+				<label for="lunch">Lunch</label><br>
 				<input type="radio" id="dinner" name="MealType" value="Dinner" required>
-				<label for="html">Dinner</label><br>
+				<label for="dinner">Dinner</label><br>
 				<input type="radio" id="dessert" name="MealType" value="Dessert" required>
-				<label for="html">Dessert</label><br>
+				<label for="dessert">Dessert</label><br>
 				<input type="radio" id="side" name="MealType" value="Side" required>
-				<label for="html">Side</label><br>
+				<label for="side">Side</label><br>
 				<input type="radio" id="drink" name="MealType" value="Drink" required>
-				<label for="html">Drink</label><br>
+				<label for="drink">Drink</label><br>
 
 				<h3>Ingredients</h3>
 				<div id="ingredientsContainer"></div>
@@ -468,8 +478,7 @@
 				<button type="button" onclick="addIngredientRow()">Add Ingredient</button>
 
 				<h3>Directions</h3>
-				<textarea name="directions" id="editDirections"
-					placeholder="Enter directions here..." required></textarea>
+				<textarea name="directions" id="editDirections" placeholder="Enter directions here..." required></textarea>
 
 				<br><br>
 				<button type="submit">Submit Edits</button>
@@ -483,7 +492,7 @@
 	========================= */
 	function showIngredientForm() {
 		document.getElementById("formContainer").innerHTML = `
-			<form id="editIngredientForm">
+			<form id="editIngredientForm" class="ingredient-form-card">
 				<h3>Edit Ingredient</h3>
 
 				<input id="editIngredientName" placeholder="Ingredient Name" required><br><br>
@@ -531,16 +540,16 @@
 
 				<p>Not Compatible with These Diets:</p>
 
-				<input type="checkbox" name="Allergen" value=2> Finger Food/Bag/Styro<br>
-				<input type="checkbox" name="Allergen" value=3> Vegan<br>
-				<input type="checkbox" name="Allergen" value=4> Vegetarian<br>
-				<input type="checkbox" name="Allergen" value=5> No Red Meat<br>
-				<input type="checkbox" name="Allergen" value=6> Gluten Free<br>
-				<input type="checkbox" name="Allergen" value=7> No Tomato<br>
-				<input type="checkbox" name="Allergen" value=8> No Nuts<br>
-				<input type="checkbox" name="Allergen" value=9> No Fish<br>
-				<input type="checkbox" name="Allergen" value=10> Dairy Free<br>
-				<input type="checkbox" name="Allergen" value=11> Sugar Free<br>
+				<input type="checkbox" name="Allergen" value="2"> Finger Food/Bag/Styro<br>
+				<input type="checkbox" name="Allergen" value="3"> Vegan<br>
+				<input type="checkbox" name="Allergen" value="4"> Vegetarian<br>
+				<input type="checkbox" name="Allergen" value="5"> No Red Meat<br>
+				<input type="checkbox" name="Allergen" value="6"> Gluten Free<br>
+				<input type="checkbox" name="Allergen" value="7"> No Tomato<br>
+				<input type="checkbox" name="Allergen" value="8"> No Nuts<br>
+				<input type="checkbox" name="Allergen" value="9"> No Fish<br>
+				<input type="checkbox" name="Allergen" value="10"> Dairy Free<br>
+				<input type="checkbox" name="Allergen" value="11"> Sugar Free<br>
 
 				<br><br>
 				<button type="submit">Save Changes</button>
@@ -557,7 +566,7 @@
 		await loadRecipes();
 		
 		setupIngredientSearchBox();
-		loadIngredients();
+		//loadIngredients();
 		setupRecipeNameLookup();
 		setupIngredientFormHandler(allIngredients);
 		
