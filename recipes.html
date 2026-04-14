@@ -541,6 +541,7 @@ async function get_recipe_ingredients_nutrition(recipeID) {
 	async function scaleIngredients(recipeID, baseServings) {
 
 		const newServings = document.getElementById("servingInput").value;
+    	const scaleFactor = parseFloat(newServings);
 
 		const scaleFactor = parseFloat(newServings);
 
@@ -555,16 +556,18 @@ async function get_recipe_ingredients_nutrition(recipeID) {
 			return;
 		}
 
-		const list = document.getElementById("ingredientList");
-		
-		const items = data.map(ing => {
-			const scaled = isConvertable(ing.scaledqty, ing.unit);
-			return `<li>
-				${decimalToFraction(scaled.quantity)} ${scaled.unit} ${ing.ingredientname}
-			</li>`;
-		}).join("");
+		    const list = document.getElementById("ingredientList");
 
-		list.innerHTML = items;
+			const items = data.map(ing => {
+				const scaled = isConvertable(ing.scaledqty, ing.unit);
+
+				return `<li>
+					${scaled.quantity} ${scaled.unit} ${ing.ingredientname}
+				</li>`;
+			}).join("");
+
+			list.innerHTML = items;
+		}
 	}
 	
 	// ========== FIX: Handle recipe from URL ==========
