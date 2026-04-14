@@ -328,7 +328,7 @@
                style="width:110px"
                required>
 
-            <select name="measurement_${ingredientCount}">
+            <select name="measurement_${ingredientCount}" required>
                 <option value="">Unit</option>
                 <option value="Package">Package</option>
                 <option value="c">Cups</option>
@@ -504,8 +504,9 @@
     // Handle Recipe submission
     document.getElementById("recipeForm").addEventListener("submit", async function(e) {
         e.preventDefault();
+        const submitBtn = e.target.querySelector("button[type='submit']");
+        submitBtn.disabled = true;
         
-
         const ingredientRows = document.querySelectorAll(".ingredient-row");
 
         const ingredients = [];
@@ -515,11 +516,22 @@
             const unit = row.querySelector('select').value;
             const ingredientId = row.querySelector(".ingredient-id").value;
             const prep = row.querySelector('.prep-input').value;
+            
+            if(!isValidAmount(amount)) {
+				alert("Invalid ingredient amount.");
+				return;
+			}
+			
+			const parsedAmount = parseFraction(amount);
+			if (isNaN(parsedAmount)) {
+				alert("Invalid ingredient amount.");
+				return;
+			}
 
             if (amount && unit && ingredientId) {
                 ingredients.push({
                     IngredientID: parseInt(ingredientId),
-                    BaseQtyNeed: parseFraction(amount),
+                    BaseQtyNeed: parsedAmount,
                     Unit: unit,
                     PrepAdvance: parseInt(prep) || 0
                 });
@@ -531,8 +543,14 @@
         const mealType = document.querySelector('input[name="MealType"]:checked').value;
         const directions = document.getElementById("directions").value.trim();
         const portions = document.getElementById("portions").value.trim();
+        
         if (!directions) {
             alert("Please enter directions before submitting.");
+            return;
+        }
+        
+        if (ingredients.length === 0) {
+            alert("Please add at least one ingredient.");
             return;
         }
 
@@ -570,15 +588,17 @@
                 );
 
             if (ingredientError) throw ingredientError;
-
-            recipeForm.reset();
             
             console.log("Recipe and ingredients inserted:", recipeData);
-
-            alert("Recipe saved!");
+            
         } catch (err) {
             console.error("Error inserting recipe:", err);
         }
+        
+        recipeForm.reset();
+
+
+        alert("Recipe saved!");
     });
 
 

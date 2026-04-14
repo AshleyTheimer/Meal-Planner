@@ -23,10 +23,17 @@ textarea {
     margin-bottom: 10px;
 }
 
+#editRecipeName, #recipeName {
+    width: 350px;
+}
 
-.amount-input,
-.prep-input {
+
+.amount-input {
     width: 100px !important;
+}
+
+.prep-input {
+    width: 125px !important;
 }
 
 
