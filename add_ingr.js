@@ -14,13 +14,22 @@ function toTitleCase(str) {
 
 function clearIngredientModal() {
     const form = document.getElementById("ingredientForm");
-    form.reset();
-    document.getElementById("nameSearchUpdate").textContent = "";
-    document.getElementById("nameSearchUpdateSpinner").style.display = "none";
-    document.getElementById("ingredientSearchUpdate").style.display = "none";
-    
-    document.getElementById("yesBtn").onclick = null;
-    document.getElementById("noBtn").onclick = null;
+    if (form) form.reset();
+
+    const nameUpdate = document.getElementById("nameSearchUpdate");
+    if (nameUpdate) nameUpdate.textContent = "";
+
+    const nameSpinner = document.getElementById("nameSearchUpdateSpinner");
+    if (nameSpinner) nameSpinner.style.display = "none";
+
+    const ingredientUpdate = document.getElementById("ingredientSearchUpdate");
+    if (ingredientUpdate) ingredientUpdate.style.display = "none";
+
+    const yesBtn = document.getElementById("yesBtn");
+    const noBtn = document.getElementById("noBtn");
+
+    if (yesBtn) yesBtn.onclick = null;
+    if (noBtn) noBtn.onclick = null;
 }
 
 function openModal() {
@@ -161,6 +170,20 @@ function setupIngredientFormHandler(allIngredients) {
 		const rawName = document.querySelector("#ingredientName").value.trim();
 		const ingrName = toTitleCase(rawName);
 		
+		// Check if ingredient already exists
+		const { data: existing, error: checkError } = await window.supabaseClient
+			.from("INGREDIENTS")
+			.select("IngredientID")
+			.ilike("Name", ingrName)   // case-insensitive match
+			.maybeSingle();
+
+		if (checkError) throw checkError;
+
+		if (existing) {
+			alert("Ingredient already exists in the database!");
+			return; // Does not insert
+		}
+		
         const calories = document.querySelector("input[name='calories']").value;
         const protein = document.querySelector("input[name='protein']").value;
 
@@ -197,7 +220,7 @@ function setupIngredientFormHandler(allIngredients) {
             }
 
             alert("Ingredient saved!");
-            ingredientForm.reset();
+            //ingredientForm.reset();
             closeModal();
 
             // update global ingredient list
