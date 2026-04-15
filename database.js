@@ -47,18 +47,15 @@ document.addEventListener('DOMContentLoaded', function () {
   // SHOPPING LIST FUNCTIONALITY
   // ===============================
   async function getIngredientTotalsForDateRange(currentDate = new Date()) {
+  try {
     const dateRange = calculateDateRange(currentDate);
     console.log(
       `Fetching ingredients for ${dateRange.start.toLocaleDateString()} to ${dateRange.end.toLocaleDateString()}`
     );
 
     const meals = await fetchMealsInDateRange(dateRange);
-    if (meals.length === 0) {
-      return {
-        ingredientTotals: [],
-        meals,
-        dateRange
-      };
+    if (!meals || meals.length === 0) {
+      return { ingredientTotals: [], meals: [], dateRange };
     }
 
     const recipeIds = [...new Set(meals.map(m => m.RecipeID))];
@@ -70,18 +67,22 @@ document.addEventListener('DOMContentLoaded', function () {
       meals,
       dateRange
     };
+  } catch (error) {
+    console.error('Error in getIngredientTotalsForDateRange:', error);
+    return { ingredientTotals: [], meals: [], dateRange: null };
   }
-  
-  async function getNeededIngredientsFromTotals(ingredientTotals) {
-    const currentInventory = await fetchCurrentInventory();
-    const neededIngredients = calculateNeededQuantities(ingredientTotals, currentInventory);
-    const organizedIngredients = await organizeByCategory(neededIngredients);
+}
 
-    return {
-      neededIngredients,
-      organizedIngredients
-    };
-  }
+async function getNeededIngredientsFromTotals(ingredientTotals) {
+  const currentInventory = await fetchCurrentInventory();
+  const neededIngredients = calculateNeededQuantities(ingredientTotals, currentInventory);
+  const organizedIngredients = await organizeByCategory(neededIngredients);
+
+  return {
+    neededIngredients,
+    organizedIngredients
+  };
+}
   
   
   /**
@@ -513,14 +514,23 @@ function calculateDateRange(currentDate) {
   
   // Use this function to enter WIL into inventory
   window.enterGroceriesIntoInventory = async function(currentDate = new Date()) {
-    try {
-      const { ingredientTotals } = await getIngredientTotalsForDateRange(currentDate);
-      if (!ingredientTotals.length) {
-        console.log("No ingredients to add.");
-        return;
-      }
+  const increasedIds = [];
+  try {
+    const result = await getIngredientTotalsForDateRange(currentDate);
+    // Defensive: ensure ingredientTotals is an array
+    const ingredientTotals = result?.ingredientTotals || [];
+    if (!ingredientTotals.length) {
+      console.log("No ingredients to add.");
+      return increasedIds;
+    }
 
       const inventory = await fetchCurrentInventory();
+	  
+	//Ensure inventory is an array before iterating
+    if (!Array.isArray(inventory)) {
+      console.error('fetchCurrentInventory did not return an array:', inventory);
+      return increasedIds;
+    }
       const inventoryMap = new Map();
       inventory.forEach(item => {
         inventoryMap.set(item.IngredientID, item);
@@ -557,9 +567,14 @@ function calculateDateRange(currentDate) {
 
           console.log("Inventory updated!");
         }
-      } // end for loop
+      }
+	  
+	  return increasedIds;
+
+	  // end for loop
     } catch (error) {
       console.error("Error entering inventory:", error);
+	  return increasedIds; // always return an array
     }
   };
   // use: await window.enterGroceriesIntoInventory()
@@ -1335,4 +1350,92 @@ window.setLastInventoryDeductionDate = async function (date) {
     console.warn('DB save failed, using localStorage fallback');
   }
   localStorage.setItem('lastInventoryDeduction', dateStr);
+};
+
+// ===============================
+// LAST INVENTORY ADDITION TRACKING
+// ===============================
+
+window.getLastInventoryAdditionDate = async function () {
+  try {
+    const { data, error } = await window.supabaseClient
+      .from('SYSTEM_STATE')
+      .select('value')
+      .eq('key', 'last_inventory_addition')
+      .single();
+    if (error || !data) return null;
+    return new Date(data.value);
+  } catch (e) {
+    console.warn('Could not fetch last addition date, using localStorage fallback');
+    const stored = localStorage.getItem('lastInventoryAddition');
+    return stored ? new Date(stored) : null;
+  }
+};
+
+window.setLastInventoryAdditionDate = async function (date) {
+  const dateStr = date.toISOString().split('T')[0];
+  try {
+    await window.supabaseClient
+      .from('SYSTEM_STATE')
+      .upsert({ key: 'last_inventory_addition', value: dateStr }, { onConflict: 'key' });
+  } catch (e) {
+    console.warn('DB save failed, using localStorage fallback');
+  }
+  localStorage.setItem('lastInventoryAddition', dateStr);
+};
+
+// Modify enterGroceriesIntoInventory to return the IDs of increased items
+window.enterGroceriesIntoInventory = async function(currentDate = new Date()) {
+  const increasedIds = [];
+  try {
+    const result = await getIngredientTotalsForDateRange(currentDate);
+    const ingredientTotals = result?.ingredientTotals || [];
+    if (!ingredientTotals.length) {
+      console.log("No ingredients to add.");
+      return increasedIds;
+    }
+
+    const inventory = await fetchCurrentInventory();
+    const inventoryMap = new Map();
+    inventory.forEach(item => {
+      inventoryMap.set(item.IngredientID, item);
+    });
+
+    for (const ingredient of ingredientTotals) {
+      const invItem = inventoryMap.get(ingredient.ingredientId);
+      if (!invItem) continue;
+
+      const usedQty = ingredient.totalQuantity;
+      let currentQty = pkgsToQty(invItem.NumUnits, invItem.NumInUnit, invItem.SurplusPkgs, invItem.QtyInPkg);
+      let usableStock = currentQty - Math.max(0, invItem.MinQty * invItem.QtyInPkg);
+      let neededQuantity = Math.max(0, usedQty - usableStock);
+
+      if (neededQuantity > 0) {
+        let newQty = neededQuantity + currentQty;
+        const newFullContainers = Math.floor(newQty / invItem.NumInUnit);
+        const newSurplus = newQty % invItem.NumInUnit;
+
+        await window.supabaseClient
+          .from('INVENTORY_ITEMS')
+          .update({
+            NumUnits: newFullContainers,
+            SurplusPkgs: newSurplus,
+            LastUpdate: new Date().toISOString().split('T')[0]
+          })
+          .eq('ItemID', invItem.ItemID);
+
+        increasedIds.push(invItem.ItemID);
+      }
+    }
+
+    await window.setLastInventoryAdditionDate(new Date());
+    if (increasedIds.length === 0) {
+      console.log("All required ingredients already in stock – no changes made.");
+    } else {
+      console.log(`Inventory updated: ${increasedIds.length} items increased.`);
+    }
+  } catch (error) {
+    console.error("Error entering inventory:", error);
+  }
+  return increasedIds;
 };

@@ -344,6 +344,29 @@
 			window.generateAndDisplayGroceryList(true);
 		}
 		
+		// Returns true if grocery addition should be shown (Wednesday and not yet done this week)
+		async function shouldShowGroceryAddition() {
+		  const lastDate = await window.getLastInventoryAdditionDate();
+		  if (!lastDate) return true;
+
+		  const today = new Date();
+		  today.setHours(0,0,0,0);
+		  
+		  // Get Wednesday of current week
+		  const currentWednesday = new Date(today);
+		  const dayOfWeek = today.getDay(); // 0 = Sunday
+		  const daysToWednesday = (3 - dayOfWeek + 7) % 7; // Wednesday = 3
+		  currentWednesday.setDate(today.getDate() + daysToWednesday);
+		  
+		  const lastWednesday = new Date(lastDate);
+		  const lastDayOfWeek = lastDate.getDay();
+		  const lastDaysToWednesday = (3 - lastDayOfWeek + 7) % 7;
+		  lastWednesday.setDate(lastDate.getDate() + lastDaysToWednesday);
+		  
+		  // Show if today is Wednesday and addition hasn't been done this Wednesday or later
+		  return today.getDay() === 3 && lastWednesday < currentWednesday;
+		}
+		
 		// ===============================
 		// INITIALIZATION
 		// ===============================
@@ -540,7 +563,7 @@ window.generateToDoToday = async function() {
         const recipeDate = new Date();
         recipeDate.setFullYear(today.getFullYear());
         recipeDate.setMonth(entry.Month - 1);
-        recipeDate.setDate(entry.Day);	
+        recipeDate.setDate(entry.Day);
         recipeDate.setHours(0,0,0,0);
 
         // Today's recipes
@@ -560,7 +583,7 @@ window.generateToDoToday = async function() {
           if (pullDate.getTime() === today.getTime()) {
             pulls.push({
               ingredient: ing.Name,
-              recipe: recipe.Name  
+              recipe: recipe.Name
             });
           }
         });
@@ -604,10 +627,38 @@ window.generateToDoToday = async function() {
       });
     }
 
+    // --- Grocery Addition Task (Wednesday) ---
+    const showAddition = await shouldShowGroceryAddition();
+    if (showAddition) {
+      html += `
+        <div class="grocery-category" style="margin-top:15px; background-color: #d4edda;">
+          🛒 Weekly Grocery Addition (Wednesday)
+        </div>
+        <div class="grocery-item" style="display:flex; justify-content:space-between; align-items:center;">
+          <span>📦 Add this week's purchased groceries to inventory</span>
+          <button id="addGroceriesBtn" style="padding:6px 12px; background:#28a745; color:white; border:none; border-radius:4px; cursor:pointer;">
+            ➕ Add Now
+          </button>
+        </div>
+        <div class="recipe-detail" style="margin-left:0; margin-top:5px;">
+          ✅ Click to update inventory with your grocery haul.
+        </div>
+      `;
+    } else if (today.getDay() === 3) {
+      html += `
+        <div class="grocery-category" style="margin-top:15px; background-color: #d4edda;">
+          ✅ Groceries Already Added This Week
+        </div>
+        <div class="grocery-item">
+          <span>✔️ Inventory updated with this week's groceries</span>
+        </div>
+      `;
+    }
+
     // --- Inventory Deduction Task ---
     const showDeduction = await shouldShowInventoryDeduction();
     const isMonday = today.getDay() === 1;
-    
+
     if (showDeduction) {
       html += `
         <div class="grocery-category" style="margin-top:15px; background-color: ${isMonday ? '#fff3cd' : '#e0e0e0'};">
@@ -653,6 +704,31 @@ window.generateToDoToday = async function() {
           alert('Error: ' + err.message);
           deductBtn.disabled = false;
           deductBtn.innerHTML = '🛒 Deduct Now';
+        }
+      });
+    }
+
+    // Attach event listener to the grocery addition button if present
+    const addBtn = document.getElementById('addGroceriesBtn');
+    if (addBtn) {
+      addBtn.addEventListener('click', async function() {
+        if (!confirm('Add this week\'s purchased groceries to inventory?')) return;
+        addBtn.disabled = true;
+        addBtn.innerHTML = '⏳ Processing...';
+        try {
+          const increasedIds = await window.enterGroceriesIntoInventory();
+          // Pass the increased IDs to inventory page via sessionStorage
+          sessionStorage.setItem('inventory_increased_ids', JSON.stringify(increasedIds));
+          await window.generateToDoToday();
+          if (typeof window.generateAndDisplayGroceryList === 'function') {
+            window.generateAndDisplayGroceryList(true);
+          }
+          // If inventory page is open in another tab, refresh it
+          localStorage.setItem('inventoryAdditionDone', Date.now());
+        } catch (err) {
+          alert('Error: ' + err.message);
+          addBtn.disabled = false;
+          addBtn.innerHTML = '➕ Add Now';
         }
       });
     }
