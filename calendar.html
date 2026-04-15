@@ -12,11 +12,17 @@
 href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css">
 
 <style>
-  body {
+ /* body {
     display: flex;
     align-items: center;
     flex-direction: column;
-  }
+  } */
+  
+  #calendarPage {
+	  display: flex;
+	  align-items: center;
+	  flex-direction: column;
+	}
   
   .fc .fc-toolbar-title {text-align: center}
 
@@ -168,12 +174,14 @@ href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css">
 <div id="navbar"></div>
 <script src="nav_bar.js"></script>
 
+<div id="calendarPage">
 <div id="calendarContainer">
 <div id="calendar"></div>
 </div>
 
 <div style="display: flex; width: 98%; justify-content: flex-start;">
   <button id="printCalendar">Print Calendar</button>
+</div>
 </div>
 
 
