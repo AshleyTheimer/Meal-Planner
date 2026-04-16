@@ -659,19 +659,49 @@ function renderTempDietCell(dietCell, dietId, name, servings) {
     deleteBtn.style.marginLeft = "8px";
 
     deleteBtn.onclick = async () => {
-        const { error } = await supabaseClient
-            .from("DIET_TYPES")
-            .delete()
-            .eq("DietID", dietId);
+		try {
+			// Get every section row for this temp diet
+			const { data: planRows, error: planError } = await supabaseClient
+				.from("SAVED_MEAL_PLANS")
+				.select("DietSectionID")
+				.eq("DietID", dietId);
 
-        if (error) {
-            console.error(error);
-            alert("Error deleting temp diet");
-            return;
-        }
+			if (planError) throw planError;
 
-        await loadMealTable();
-    };
+			const sectionIds = (planRows || []).map(row => row.DietSectionID);
+
+			// Delete child rows first
+			if (sectionIds.length > 0) {
+				const { error: savedSectionsError } = await supabaseClient
+					.from("SAVED_SECTIONS")
+					.delete()
+					.in("DietSectionID", sectionIds);
+
+				if (savedSectionsError) throw savedSectionsError;
+			}
+
+			// Delete the meal plan rows
+			const { error: mealPlanError } = await supabaseClient
+				.from("SAVED_MEAL_PLANS")
+				.delete()
+				.eq("DietID", dietId);
+
+			if (mealPlanError) throw mealPlanError;
+
+			// Delete the diet itself
+			const { error: dietError } = await supabaseClient
+				.from("DIET_TYPES")
+				.delete()
+				.eq("DietID", dietId);
+
+			if (dietError) throw dietError;
+
+			await loadMealTable();
+		} catch (error) {
+			console.error(error);
+			alert("Error deleting temp diet");
+		}
+	};
 
     // click to edit
     displayDiv.onclick = () => {
