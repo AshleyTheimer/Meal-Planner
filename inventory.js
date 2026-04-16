@@ -9,6 +9,7 @@ let originalData = new Map(); // Store original data for comparison
 let categoriesToDelete = [];  // each element: { name, location }
 let decreasedItemIds = new Set();  // ItemIDs that were decreased in the last deduction
 let tableReady = false;
+let increasedItemIds = new Set();  // ItemIDs that were increased in the last addition
 
 // -------------------------------------------------------------
 // LOCALSTORAGE: Nested structure: location -> category -> ids[]
@@ -75,6 +76,15 @@ function initializeMissingOrders(displayData, location) {
             localStorage.removeItem('inventoryRowOrder'); // clear old key after migration
         }
     } catch (e) { /* ignore */ }
+}
+
+function getStoredLocation() {
+    const saved = sessionStorage.getItem('inventory_current_location');
+    if (saved && ['Stock', 'Bakers', 'Cooler', 'Freezer', 'Miscellaneous'].includes(saved)) {
+        sessionStorage.removeItem('inventory_current_location'); // clear after use
+        return saved;
+    }
+    return 'Stock';
 }
 
 // Available units for dropdown
@@ -1047,6 +1057,7 @@ function addInventoryToolbar() {
         <button id="check-low-inventory" class="btn btn-warning" style="padding: 8px 16px; cursor: pointer; background: #ffc107; color: #333; border: none; border-radius: 4px;">⚠️ Check Low Stock</button>
         <button id="print-table" class="btn btn-secondary" style="padding: 8px 16px; cursor: pointer; background: #17a2b8; color: white; border: none; border-radius: 4px;">🖨️ Print</button>
         <button id="consume-inventory" class="btn btn-warning" style="padding: 8px 16px; cursor: pointer; background: #d9534f; color: white; border: none; border-radius: 4px;">📦 Consume This Week's Ingredients</button>
+		<button id="add-groceries" class="btn btn-success" style="padding: 8px 16px; cursor: pointer; background: #28a745; color: white; border: none; border-radius: 4px;">🛒 Add This Week's Groceries</button>
         <span id="last-updated" style="margin-left: auto; font-size: 12px; color: #666;"></span>
     `;
     const tableContainer = document.querySelector('#example-table');
@@ -1056,6 +1067,7 @@ function addInventoryToolbar() {
         console.error('Table container not found');
         return;
     }
+    
     const locationBar = document.createElement('div');
     locationBar.className = 'inventory-location-bar';
     locationBar.style.marginBottom = '10px';
@@ -1064,30 +1076,46 @@ function addInventoryToolbar() {
     locationBar.style.display = 'flex';
     locationBar.style.gap = '10px';
     const locations = ['Stock', 'Bakers', 'Cooler', 'Freezer', 'Miscellaneous'];
-	locations.forEach(loc => {
-		const tab = document.createElement('button');
-		tab.textContent = loc;
-		tab.className = 'location-tab';
-		tab.style.padding = '8px 16px';
-		tab.style.cursor = 'pointer';
-		tab.style.backgroundColor = loc === 'Stock' ? '#007bff' : '#f0f0f0';
-		tab.style.color = loc === 'Stock' ? 'white' : '#333';
-		tab.style.border = 'none';
-		tab.style.borderRadius = '4px';
-		tab.style.transition = 'all 0.2s';
-		tab.addEventListener('click', () => switchLocation(loc, tab));
-		locationBar.appendChild(tab);
-	});
-
-// Disable all tabs initially (call this once, outside the loop)
-enableLocationTabs(false);
+    locations.forEach(loc => {
+        const tab = document.createElement('button');
+        tab.textContent = loc;
+        tab.className = 'location-tab';
+        tab.style.padding = '8px 16px';
+        tab.style.cursor = 'pointer';
+        // Initially set neutral style (will be updated by highlight function)
+        tab.style.backgroundColor = '#f0f0f0';
+        tab.style.color = '#333';
+        tab.style.border = 'none';
+        tab.style.borderRadius = '4px';
+        tab.style.transition = 'all 0.2s';
+        tab.addEventListener('click', () => switchLocation(loc, tab));
+        locationBar.appendChild(tab);
+    });
+    
+    // Disable all tabs initially
+    enableLocationTabs(false);
     if (tableContainer && tableContainer.parentNode) {
         tableContainer.parentNode.insertBefore(locationBar, tableContainer);
     }
-    window.currentLocation = 'Stock';
-    updateAddCategoryButtonState('Stock');
+    
+    // IMPORTANT: Do NOT overwrite window.currentLocation!
+    // It already contains the restored or default location.
+    // Instead, update the button state and tab highlighting using the current value.
+    updateAddCategoryButtonState(window.currentLocation);
+    
+    // Highlight the active tab based on the current location
+    const activeTab = Array.from(document.querySelectorAll('.location-tab')).find(
+        tab => tab.textContent === window.currentLocation
+    );
+    if (activeTab) {
+        activeTab.style.backgroundColor = '#007bff';
+        activeTab.style.color = 'white';
+    }
+    
+    // Attach event listeners
     const saveBtn = document.getElementById('save-inventory');
     if (saveBtn) saveBtn.addEventListener('click', saveAllChanges);
+    
     const addCategoryBtn = document.getElementById('add-category');
     if (addCategoryBtn) {
         addCategoryBtn.addEventListener('click', addNewCategory);
@@ -1096,12 +1124,27 @@ enableLocationTabs(false);
         addCategoryBtn.style.cursor = 'pointer';
         addCategoryBtn.title = 'Add a new category';
     }
+    
     const refreshBtn = document.getElementById('refresh-inventory');
-    if (refreshBtn) refreshBtn.addEventListener('click', refreshInventory);
+    if (refreshBtn) {
+        refreshBtn.addEventListener('click', () => {
+            if (hasUnsavedChanges || checkForUnsavedChanges()) {
+                if (confirm('You have unsaved changes. Reloading will lose them. Continue?')) {
+                    sessionStorage.setItem('inventory_current_location', window.currentLocation);
+                    location.reload();
+                }
+            } else {
+                sessionStorage.setItem('inventory_current_location', window.currentLocation);
+                location.reload();
+            }
+        });
+    }
+    
     const exportBtn = document.getElementById('export-inventory');
     if (exportBtn && window.exportInventoryToCSV) {
         exportBtn.addEventListener('click', async () => { await window.exportInventoryToCSV(); });
     }
+    
     const checkLowBtn = document.getElementById('check-low-inventory');
     if (checkLowBtn && window.checkLowInventory) {
         checkLowBtn.addEventListener('click', async () => {
@@ -1117,38 +1160,31 @@ enableLocationTabs(false);
             }
         });
     }
+    
     const printBtn = document.getElementById('print-table');
     if (printBtn && inventoryTable) {
         const newPrintBtn = printBtn.cloneNode(true);
         printBtn.parentNode.replaceChild(newPrintBtn, printBtn);
         newPrintBtn.addEventListener('click', () => { if (inventoryTable) inventoryTable.print(false, true); });
     }
+    
     const consumeBtn = document.getElementById('consume-inventory');
     if (consumeBtn) {
         consumeBtn.addEventListener('click', async () => {
             if (!confirm('This will deduct the ingredients needed for the upcoming week\'s meals from your current inventory.\n\nAre you sure?')) {
                 return;
             }
-
             const originalText = consumeBtn.innerHTML;
             consumeBtn.disabled = true;
             consumeBtn.innerHTML = '⏳ Processing...';
-
             try {
-                // 1. Capture FULL inventory BEFORE deduction (all locations)
                 const fullInventoryBefore = await window.fetchInventoryItems();
                 const beforeMap = new Map();
                 fullInventoryBefore.forEach(item => {
                     beforeMap.set(item.id, calculateTotalQuantity(item));
                 });
-
-                // 2. Perform the deduction
                 await window.takeOutInventory();
-
-                // 3. Capture FULL inventory AFTER deduction
                 const fullInventoryAfter = await window.fetchInventoryItems();
-                
-                // 4. Compare and record ALL decreased item IDs (across all locations)
                 decreasedItemIds.clear();
                 fullInventoryAfter.forEach(item => {
                     const beforeQty = beforeMap.get(item.id);
@@ -1157,12 +1193,8 @@ enableLocationTabs(false);
                         decreasedItemIds.add(item.id);
                     }
                 });
-
                 console.log('Decreased item IDs (all locations):', Array.from(decreasedItemIds));
-
-                // 5. Refresh the current location's table (highlights will be applied via rowFormatter)
                 await refreshInventory();
-                
                 alert('Inventory updated successfully!');
             } catch (error) {
                 console.error('Failed to consume inventory:', error);
@@ -1173,6 +1205,35 @@ enableLocationTabs(false);
             }
         });
     }
+	
+const addGroceriesBtn = document.getElementById('add-groceries');
+if (addGroceriesBtn) {
+  addGroceriesBtn.addEventListener('click', async () => {
+    if (!confirm('Add groceries for the upcoming week to inventory?')) return;
+    const originalText = addGroceriesBtn.innerHTML;
+    addGroceriesBtn.disabled = true;
+    addGroceriesBtn.innerHTML = '⏳ Processing...';
+    try {
+      const increasedIds = await window.enterGroceriesIntoInventory();
+      // 🔥 Guard against undefined / non‑array
+      if (Array.isArray(increasedIds)) {
+        increasedItemIds.clear();
+        increasedIds.forEach(id => increasedItemIds.add(id));
+        await refreshInventory();
+        alert('Groceries added successfully!');
+      } else {
+        console.error('enterGroceriesIntoInventory did not return an array:', increasedIds);
+        alert('Error: Invalid response from inventory update.');
+      }
+    } catch (error) {
+      console.error('Failed to add groceries:', error);
+      alert('Error: ' + error.message);
+    } finally {
+      addGroceriesBtn.disabled = false;
+      addGroceriesBtn.innerHTML = originalText;
+    }
+  });
+}
     updateLastUpdated();
 }
 
@@ -1189,6 +1250,17 @@ function updateLastUpdated() {
     const now = new Date();
     const lastUpdatedSpan = document.getElementById('last-updated');
     if (lastUpdatedSpan) lastUpdatedSpan.textContent = `Last updated: ${now.toLocaleTimeString()}`;
+}
+
+function checkForIncreasedFromTodo() {
+  const stored = sessionStorage.getItem('inventory_increased_ids');
+  if (stored) {
+    try {
+      const ids = JSON.parse(stored);
+      increasedItemIds = new Set(ids);
+      sessionStorage.removeItem('inventory_increased_ids');
+    } catch (e) {}
+  }
 }
 
 async function switchLocation(location, activeTabElement) {
@@ -1282,6 +1354,7 @@ async function initInventoryTable() {
         await loadCategoriesForLocation(window.currentLocation);
         let filteredData = inventoryData.filter(item => item.location === window.currentLocation);
         let displayData = await getDataWithDummyRows(filteredData, window.currentLocation);
+		checkForIncreasedFromTodo();
         
         // Initialize localStorage for categories
         initializeMissingOrders(displayData, window.currentLocation);
@@ -1393,6 +1466,10 @@ async function initInventoryTable() {
                 } else if (data.id && decreasedItemIds.has(data.id)) {
                     rowElement.classList.add('quantity-decreased');
                 }
+				if (!data.isDummy && data.id && increasedItemIds.has(data.id)) {
+					rowElement.classList.add('quantity-increased');
+					rowElement.style.backgroundColor = '#ccffcc'; // light green
+				}
             }
         });
 
@@ -1410,11 +1487,28 @@ async function initInventoryTable() {
 
         // Add toolbar (this creates the location tabs and buttons, all initially disabled)
         addInventoryToolbar();
+		
+		// Then after the table is initialized and toolbar added, highlight the correct tab.
+		setTimeout(() => {
+			const activeTab = Array.from(document.querySelectorAll('.location-tab')).find(
+				tab => tab.textContent === window.currentLocation
+			);
+			if (activeTab) {
+				document.querySelectorAll('.location-tab').forEach(tab => {
+					tab.style.backgroundColor = '#f0f0f0';
+					tab.style.color = '#333';
+				});
+				activeTab.style.backgroundColor = '#007bff';
+				activeTab.style.color = 'white';
+			}
+		}, 150);
 
         // Now that the toolbar exists, enable the UI elements
         enableLocationTabs(true);
         const addCatBtn = document.getElementById('add-category');
         if (addCatBtn) addCatBtn.disabled = false;
+		
+		
 
         // Attach group button listeners and drag‑and‑drop after a short delay for DOM stability
         setTimeout(() => {
@@ -1537,7 +1631,7 @@ function closeModal() {
 // Auto-initialize
 function autoInit() {
     if (document.getElementById('example-table')) {
-        window.currentLocation = 'Stock';
+        window.currentLocation = getStoredLocation();
         initInventoryTable();
     } else {
         console.warn('Table container #example-table not found in DOM.');
