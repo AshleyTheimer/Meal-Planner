@@ -598,7 +598,9 @@
 
 		const recipeName = document.querySelector("#editRecipeName").value.trim();
 		const servings = parseInt(document.querySelector("#editServings").value);
+		const mealType = document.querySelector('input[name="MealType"]:checked').value;
 		const directions = document.getElementById("editDirections").value.trim();
+        const portions = document.getElementById("portions").value.trim();
 
 		if (!directions) {
 			alert("Directions are required.");
@@ -618,8 +620,10 @@
 					.from("RECIPES")
 					.update({
 						Name: recipeName,
+						Category: mealType,
 						BaseServings: servings,
-						Instructions: directions
+						Instructions: directions,
+                    	PortionPerPerson: portions
 					})
 					.eq("RecipeID", currentEditingRecipeId);
 
@@ -639,8 +643,10 @@
 					.from("RECIPES")
 					.insert([{
 						Name: recipeName,
+						Category: mealType,
 						BaseServings: servings,
-						Instructions: directions
+						Instructions: directions,
+                    	PortionPerPerson: portions
 					}])
 					.select()
 					.single();
