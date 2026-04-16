@@ -10,20 +10,26 @@
 	<style>
 		/* ----- 2×2 grid ----- */
         .main-grid {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
-        }
+			display: grid;
+			grid-template-columns: 2fr 1fr;
+			grid-template-areas:
+				"left top"
+				"left bottom";
+			gap: 10px;
+		}
 
-        .main-grid > div {
-            width: 48%;
-            background: white;
-            border: 2px solid #555;
-            box-sizing: border-box;
-            margin-bottom: 2%;
-            padding: 2%;
+		#tleft { grid-area: left; }
+		#bleft { grid-area: top; }
+		#bright { grid-area: bottom; }
+
+
+				.main-grid > div {
+			background: white;
+			border: 2px solid #555;
+			box-sizing: border-box;
+			padding: 2%;
 			border-radius: 5px;
-        }
+}
         
         /* Grocery list styling */
         .grocery-list {
@@ -856,9 +862,9 @@ window.goToRecipe = function(name) {
 			<h2>Number of People Eating the Regular Diet</h2>
 			<input type="number" id="peopleCount" min="1" value="1" onchange="savePeople()">
 			<button onclick="savePeople()">Save</button>
-		</div>
-		
-		<div id="tright">
+			
+			<br>
+			
 			<h2>Special Diets Needed</h2>
 			
 			<form id="specialDietsForm">
