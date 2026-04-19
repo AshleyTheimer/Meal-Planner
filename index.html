@@ -350,29 +350,56 @@
 			// Refresh grocery list since serving sizes changed
 			window.generateAndDisplayGroceryList(true);
 		}
-		
-		// Returns true if grocery addition should be shown (Wednesday and not yet done this week)
-		async function shouldShowGroceryAddition() {
-		  const lastDate = await window.getLastInventoryAdditionDate();
-		  if (!lastDate) return true;
 
-		  const today = new Date();
-		  today.setHours(0,0,0,0);
-		  
-		  // Get Wednesday of current week
-		  const currentWednesday = new Date(today);
-		  const dayOfWeek = today.getDay(); // 0 = Sunday
-		  const daysToWednesday = (3 - dayOfWeek + 7) % 7; // Wednesday = 3
-		  currentWednesday.setDate(today.getDate() + daysToWednesday);
-		  
-		  const lastWednesday = new Date(lastDate);
-		  const lastDayOfWeek = lastDate.getDay();
-		  const lastDaysToWednesday = (3 - lastDayOfWeek + 7) % 7;
-		  lastWednesday.setDate(lastDate.getDate() + lastDaysToWednesday);
-		  
-		  // Show if today is Wednesday and addition hasn't been done this Wednesday or later
-		  return today.getDay() === 3 && lastWednesday < currentWednesday;
-		}
+async function shouldShowGroceryAddition() {
+  const lastDateStr = await window.getLastInventoryAdditionDate();
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  // Find the most recent Monday (order day)
+  const dayOfWeek = today.getDay(); // 0 = Sunday, 1 = Monday
+  const daysSinceMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+  const lastMonday = new Date(today);
+  lastMonday.setDate(today.getDate() - daysSinceMonday);
+  
+    console.log('📅 shouldShowGroceryAddition debug:', {
+    lastDateStr,
+    today: today.toLocaleDateString(),
+    lastMonday: lastMonday.toLocaleDateString(),
+    showButton: !lastDateStr || new Date(lastDateStr) < lastMonday
+  });
+
+  if (!lastDateStr) return true; // never added → show button
+
+  const lastDate = new Date(lastDateStr);
+  lastDate.setHours(0, 0, 0, 0);
+  return lastDate < lastMonday; // show only if addition occurred before this week's Monday
+}
+
+async function shouldShowInventoryDeduction() {
+  const lastDateStr = await window.getLastInventoryDeductionDate();
+  if (!lastDateStr) return true;
+
+  const lastDate = new Date(lastDateStr);   // Convert to Date once
+  lastDate.setHours(0,0,0,0);
+
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  
+  // Get Monday of current week
+  const currentMonday = new Date(today);
+  const dayOfWeek = today.getDay();
+  const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+  currentMonday.setDate(today.getDate() - daysToMonday);
+  
+  // Get Monday of last deduction's week
+  const lastMonday = new Date(lastDate);
+  const lastDayOfWeek = lastDate.getDay();   // ✅ now lastDate is a Date object
+  const lastDaysToMonday = lastDayOfWeek === 0 ? 6 : lastDayOfWeek - 1;
+  lastMonday.setDate(lastDate.getDate() - lastDaysToMonday);
+  
+  return lastMonday < currentMonday;
+}
 		
 		// ===============================
 		// INITIALIZATION
@@ -487,31 +514,9 @@
 				container.appendChild(row);
 			});
 		}
-		
-		// Returns true if inventory deduction should be shown (not yet done this week)
-async function shouldShowInventoryDeduction() {
-  const lastDate = await window.getLastInventoryDeductionDate();
-  if (!lastDate) return true; // never done
 
-  const today = new Date();
-  today.setHours(0,0,0,0);
-  
-  // Get Monday of current week
-  const currentMonday = new Date(today);
-  const dayOfWeek = today.getDay();
-  const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-  currentMonday.setDate(today.getDate() - daysToMonday);
-  
-  // Get Monday of last deduction's week
-  const lastMonday = new Date(lastDate);
-  const lastDayOfWeek = lastDate.getDay();
-  const lastDaysToMonday = lastDayOfWeek === 0 ? 6 : lastDayOfWeek - 1;
-  lastMonday.setDate(lastDate.getDate() - lastDaysToMonday);
-  
-  return lastMonday < currentMonday;
-}
-
-window.generateToDoToday = async function() {
+async function generateToDoToday() {
+  const todoContent = document.getElementById('todoContent');
   const container = document.getElementById("todoContent");
   if (!container) return;
 
@@ -636,31 +641,26 @@ window.generateToDoToday = async function() {
 
     // --- Grocery Addition Task (Wednesday) ---
     const showAddition = await shouldShowGroceryAddition();
-    if (showAddition) {
-      html += `
-        <div class="grocery-category" style="margin-top:15px; background-color: #d4edda;">
-          🛒 Weekly Grocery Addition (Wednesday)
-        </div>
-        <div class="grocery-item" style="display:flex; justify-content:space-between; align-items:center;">
-          <span>📦 Add this week's purchased groceries to inventory</span>
-          <button id="addGroceriesBtn" style="padding:6px 12px; background:#28a745; color:white; border:none; border-radius:4px; cursor:pointer;">
-            ➕ Add Now
-          </button>
-        </div>
-        <div class="recipe-detail" style="margin-left:0; margin-top:5px;">
-          ✅ Click to update inventory with your grocery haul.
-        </div>
-      `;
-    } else if (today.getDay() === 3) {
-      html += `
-        <div class="grocery-category" style="margin-top:15px; background-color: #d4edda;">
-          ✅ Groceries Already Added This Week
-        </div>
-        <div class="grocery-item">
-          <span>✔️ Inventory updated with this week's groceries</span>
-        </div>
-      `;
-    }
+if (showAddition) {
+  html += `
+    <div class="grocery-category" style="margin-top:15px; background-color: #d4edda;">
+      🛒 Weekly Grocery Addition
+    </div>
+    <div class="grocery-item" style="display:flex; justify-content:space-between;">
+      <span>📦 Add this week's purchased groceries</span>
+      <button id="addGroceriesBtn" style="padding:6px 12px; background:#28a745; color:white; border:none; border-radius:4px;">➕ Add Now</button>
+    </div>
+  `;
+} else {
+  html += `
+    <div class="grocery-category" style="margin-top:15px; background-color: #e2e3e5;">
+      ✅ Groceries Already Added This Week
+    </div>
+    <div class="grocery-item">
+      <span>✔️ Inventory updated with this week's groceries</span>
+    </div>
+  `;
+}
 
     // --- Inventory Deduction Task ---
     const showDeduction = await shouldShowInventoryDeduction();
@@ -719,6 +719,7 @@ window.generateToDoToday = async function() {
     const addBtn = document.getElementById('addGroceriesBtn');
     if (addBtn) {
       addBtn.addEventListener('click', async function() {
+	  console.log('🛒 Add Now clicked');
         if (!confirm('Add this week\'s purchased groceries to inventory?')) return;
         addBtn.disabled = true;
         addBtn.innerHTML = '⏳ Processing...';
@@ -726,6 +727,7 @@ window.generateToDoToday = async function() {
           const increasedIds = await window.enterGroceriesIntoInventory();
           // Pass the increased IDs to inventory page via sessionStorage
           sessionStorage.setItem('inventory_increased_ids', JSON.stringify(increasedIds));
+		  await new Promise(resolve => setTimeout(resolve, 150));
           await window.generateToDoToday();
           if (typeof window.generateAndDisplayGroceryList === 'function') {
             window.generateAndDisplayGroceryList(true);
@@ -745,6 +747,24 @@ window.generateToDoToday = async function() {
     container.innerHTML = '<div class="loading" style="color:red;">Error loading To Do</div>';
   }
 };
+
+async function checkAddButtonVisibility() {
+    const lastAddDate = await window.getLastInventoryAdditionDate(); // Assuming this getter exists
+    if (lastAddDate) {
+        const lastDate = new Date(lastAddDate);
+        const today = new Date();
+        
+        // Calculate the start of the current week (Sunday)
+        const startOfWeek = new Date(today);
+        startOfWeek.setDate(today.getDate() - today.getDay());
+        startOfWeek.setHours(0, 0, 0, 0);
+
+        if (lastDate >= startOfWeek) {
+            const btn = document.getElementById('addNowBtn');
+            if (btn) btn.style.display = 'none';
+        }
+    }
+}
 
 // Keep goToRecipe function unchanged
 window.goToRecipe = function(name) {

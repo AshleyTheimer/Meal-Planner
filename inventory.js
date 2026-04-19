@@ -1312,6 +1312,15 @@ async function switchLocation(location, activeTabElement) {
     });
 
     inventoryTable.setData(displayData);
+	
+	const recentlyIncreased = JSON.parse(localStorage.getItem('recentlyIncreasedIds') || "[]");
+
+inventoryTable.getRows().forEach(row => {
+    const data = row.getData();
+    if (recentlyIncreased.includes(data.ItemID)) {
+        row.getElement().classList.add('quantity-increased');
+    }
+});
     
     // Apply highlights to decreased items AFTER rendering
     setTimeout(() => {

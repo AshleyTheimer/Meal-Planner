@@ -513,14 +513,15 @@ function calculateDateRange(currentDate) {
   // use: await window.takeOutInventory()
   
   // Use this function to enter WIL into inventory
-  window.enterGroceriesIntoInventory = async function(currentDate = new Date()) {
+ window.enterGroceriesIntoInventory = async function(currentDate = new Date()) {
   const increasedIds = [];
   try {
     const result = await getIngredientTotalsForDateRange(currentDate);
-    // Defensive: ensure ingredientTotals is an array
     const ingredientTotals = result?.ingredientTotals || [];
     if (!ingredientTotals.length) {
       console.log("No ingredients to add.");
+      // Even if no ingredients were added, mark it as done for the week
+      await window.setLastInventoryAdditionDate(new Date());
       return increasedIds;
     }
 
@@ -569,6 +570,10 @@ function calculateDateRange(currentDate) {
         }
       }
 	  
+	   await window.setLastInventoryAdditionDate(new Date());
+    console.log('✅ Last inventory addition date saved');
+	localStorage.setItem('recentlyIncreasedIds', JSON.stringify(increasedIds));
+	  
 	  return increasedIds;
 
 	  // end for loop
@@ -578,7 +583,6 @@ function calculateDateRange(currentDate) {
     }
   };
   // use: await window.enterGroceriesIntoInventory()
-
   /**
    * Organize ingredients by category
    */
@@ -1319,7 +1323,7 @@ window.removeEmptyCategories = async function() {
     }
 };   // <-- Only ONE closing brace + semicolon here
 
-
+/* 
 // ===============================
 // LAST INVENTORY DEDUCTION TRACKING
 // ===============================
@@ -1352,37 +1356,57 @@ window.setLastInventoryDeductionDate = async function (date) {
   localStorage.setItem('lastInventoryDeduction', dateStr);
 };
 
+*/
+
 // ===============================
 // LAST INVENTORY ADDITION TRACKING
 // ===============================
 
+// --- Updated Date Tracking Functions in database.js ---
+
+// Retrieve the last addition date from the database (with localStorage fallback)
 window.getLastInventoryAdditionDate = async function () {
   try {
     const { data, error } = await window.supabaseClient
       .from('SYSTEM_STATE')
       .select('value')
       .eq('key', 'last_inventory_addition')
-      .single();
-    if (error || !data) return null;
-    return new Date(data.value);
+      .maybeSingle();
+
+    if (data && data.value) return data.value;
   } catch (e) {
-    console.warn('Could not fetch last addition date, using localStorage fallback');
-    const stored = localStorage.getItem('lastInventoryAddition');
-    return stored ? new Date(stored) : null;
+    console.warn("Database fetch failed, falling back to localStorage");
   }
+  return localStorage.getItem('lastInventoryAddition') || null;
 };
 
+// Save the last addition date to the database and localStorage
 window.setLastInventoryAdditionDate = async function (date) {
   const dateStr = date.toISOString().split('T')[0];
+  
+  // 1. Save to localStorage for immediate UI feedback
+  localStorage.setItem('lastInventoryAddition', dateStr);
+
+  // 2. Save to database for cross-device persistence
   try {
     await window.supabaseClient
       .from('SYSTEM_STATE')
-      .upsert({ key: 'last_inventory_addition', value: dateStr }, { onConflict: 'key' });
+      .upsert({ 
+        key: 'last_inventory_addition', 
+        value: dateStr,
+        updated_at: new Date().toISOString() 
+      }, { onConflict: 'key' });
   } catch (e) {
-    console.warn('DB save failed, using localStorage fallback');
+    console.error("Failed to save addition date to DB:", e);
   }
-  localStorage.setItem('lastInventoryAddition', dateStr);
 };
+
+
+
+
+
+
+
 
 // Modify enterGroceriesIntoInventory to return the IDs of increased items
 window.enterGroceriesIntoInventory = async function(currentDate = new Date()) {
@@ -1390,8 +1414,11 @@ window.enterGroceriesIntoInventory = async function(currentDate = new Date()) {
   try {
     const result = await getIngredientTotalsForDateRange(currentDate);
     const ingredientTotals = result?.ingredientTotals || [];
+    
     if (!ingredientTotals.length) {
       console.log("No ingredients to add.");
+      // Even if nothing needed adding, we mark it as "checked" for the week
+      await window.setLastInventoryAdditionDate(new Date());
       return increasedIds;
     }
 
@@ -1428,14 +1455,44 @@ window.enterGroceriesIntoInventory = async function(currentDate = new Date()) {
       }
     }
 
+    // Step 2 Fix: Save the completion date only after the loop finishes 
+	console.log('📦 enterGroceriesIntoInventory: about to save date');
     await window.setLastInventoryAdditionDate(new Date());
+	console.log('📦 enterGroceriesIntoInventory: date saved');
+    
+    // Save the list of changed items for highlighting in the inventory page
+    localStorage.setItem('recentlyIncreasedIds', JSON.stringify(increasedIds));
+
     if (increasedIds.length === 0) {
       console.log("All required ingredients already in stock – no changes made.");
     } else {
       console.log(`Inventory updated: ${increasedIds.length} items increased.`);
     }
+
   } catch (error) {
+    // If there is a database error, the date won't be set, and the button stays visible
     console.error("Error entering inventory:", error);
   }
+
   return increasedIds;
+};
+
+// LAST INVENTORY DEDUCTION
+window.getLastInventoryDeductionDate = function () {
+  return localStorage.getItem('lastInventoryDeduction') || null;
+};
+window.setLastInventoryDeductionDate = function (date) {
+  const dateStr = date.toISOString().split('T')[0];
+  localStorage.setItem('lastInventoryDeduction', dateStr);
+};
+
+// LAST INVENTORY ADDITION
+window.getLastInventoryAdditionDate = function () {
+  return localStorage.getItem('lastInventoryAddition') || null;
+};
+
+window.setLastInventoryAdditionDate = function (date) {
+  const dateStr = date.toISOString().split('T')[0];
+  console.log(`✅ setLastInventoryAdditionDate writing: ${dateStr}`);
+  localStorage.setItem('lastInventoryAddition', dateStr);
 };
