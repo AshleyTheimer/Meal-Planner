@@ -1038,6 +1038,50 @@ async function getDataWithDummyRows(realItems, location) {
     }
 }
 
+// Helper functions to determine if weekly tasks should be shown
+function shouldShowInventoryDeduction() {
+  const lastDateStr = window.getLastInventoryDeductionDate();
+  if (!lastDateStr) return true;
+
+  const lastDate = new Date(lastDateStr);
+  lastDate.setHours(0, 0, 0, 0);
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  // Get Monday of current week
+  const dayOfWeek = today.getDay();
+  const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+  const currentMonday = new Date(today);
+  currentMonday.setDate(today.getDate() - daysToMonday);
+
+  // Get Monday of last deduction's week
+  const lastDayOfWeek = lastDate.getDay();
+  const lastDaysToMonday = lastDayOfWeek === 0 ? 6 : lastDayOfWeek - 1;
+  const lastMonday = new Date(lastDate);
+  lastMonday.setDate(lastDate.getDate() - lastDaysToMonday);
+
+  return lastMonday < currentMonday;
+}
+
+function shouldShowGroceryAddition() {
+  const lastDateStr = window.getLastInventoryAdditionDate();
+  if (!lastDateStr) return true;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  // Find the most recent Monday
+  const dayOfWeek = today.getDay();
+  const daysSinceMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+  const lastMonday = new Date(today);
+  lastMonday.setDate(today.getDate() - daysSinceMonday);
+
+  const lastDate = new Date(lastDateStr);
+  lastDate.setHours(0, 0, 0, 0);
+  return lastDate < lastMonday;
+}
+
 function addInventoryToolbar() {
     if (document.querySelector('.inventory-toolbar')) return;
     const toolbar = document.createElement('div');
@@ -1060,6 +1104,22 @@ function addInventoryToolbar() {
 		<button id="add-groceries" class="btn btn-success" style="padding: 8px 16px; cursor: pointer; background: #28a745; color: white; border: none; border-radius: 4px;">🛒 Add This Week's Groceries</button>
         <span id="last-updated" style="margin-left: auto; font-size: 12px; color: #666;"></span>
     `;
+	// Wait a tick for DOM to update
+	setTimeout(async () => {
+	  const consumeBtn = document.getElementById('consume-inventory');
+	  const addBtn = document.getElementById('add-groceries');
+	  
+	  if (consumeBtn) {
+		const showDeduction = shouldShowInventoryDeduction();
+		consumeBtn.style.display = showDeduction ? 'inline-block' : 'none';
+	  }
+	  
+	  if (addBtn) {
+		const showAddition = shouldShowGroceryAddition();
+		addBtn.style.display = showAddition ? 'inline-block' : 'none';
+	  }
+	}, 0);
+
     const tableContainer = document.querySelector('#example-table');
     if (tableContainer && tableContainer.parentNode) {
         tableContainer.parentNode.insertBefore(toolbar, tableContainer);
