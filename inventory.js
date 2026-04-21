@@ -90,7 +90,7 @@ function getStoredLocation() {
 // Available units for dropdown
 const AVAILABLE_UNITS = [
     "Package", "c", "Tbsp", "tsp", "fl_oz", "pt", "qt", "gal", 
-    "mL", "L", "g", "lb", "kg", "oz", "piece", "pinch"
+    "mL", "L", "g", "lb", "kg", "oz", "Piece"
 ];
 
 // Global ingredient list (all ingredients from INGREDIENTS table)

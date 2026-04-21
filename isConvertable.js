@@ -248,6 +248,114 @@ function parseFraction(frac) {
     return num / den;
 }
 
+
+function convert(value, fromUnit, toUnit = null) {
+    value = parseQuantity(value);
+    fromUnit = fromUnit.toLowerCase();
+
+    // -------------------------
+    // Non-convertible units
+    // -------------------------
+    if (nonConvertible.includes(fromUnit)) {
+        return {
+            quantity: value,
+            unit: fromUnit
+        };
+    }
+
+    // =========================
+    // VOLUME
+    // =========================
+    if (volumeConversion[fromUnit]) {
+        let base = convertVolume(value, fromUnit, 'tsp');
+
+        // -------------------------
+        // Explicit conversion mode
+        // -------------------------
+        if (toUnit) {
+            toUnit = toUnit.toLowerCase();
+
+            if (!volumeConversion[toUnit]) {
+                return { quantity: value, unit: fromUnit };
+            }
+
+            let result = convertVolume(base, 'tsp', toUnit);
+
+            return {
+                quantity: result,
+                unit: toUnit
+            };
+        }
+
+        // -------------------------
+        // AUTO mode (your current logic)
+        // -------------------------
+        for (let unit of volumeOrder) {
+            if (unit === 'fl_oz' && fromUnit !== 'fl_oz') continue;
+
+            let qty = convertVolume(base, 'tsp', unit);
+        }
+
+        return {
+            quantity: base,
+            unit: 'tsp'
+        };
+    }
+
+    // =========================
+    // WEIGHT
+    // =========================
+    if (weightConversion[fromUnit]) {
+        let base = convertWeight(value, fromUnit, 'g');
+
+        // -------------------------
+        // Explicit conversion mode
+        // -------------------------
+        if (toUnit) {
+            toUnit = toUnit.toLowerCase();
+
+            if (!weightConversion[toUnit]) {
+                return { quantity: value, unit: fromUnit };
+            }
+
+            let result = convertWeight(base, 'g', toUnit);
+
+            return {
+                quantity: result,
+                unit: toUnit
+            };
+        }
+
+        // -------------------------
+        // AUTO mode
+        // -------------------------
+        for (let unit of weightOrder) {
+            let qty = convertWeight(base, 'g', unit);
+
+            if (qty >= 1) {
+                return {
+                    quantity: qty,
+                    unit
+                };
+            }
+        }
+
+        return {
+            quantity: base,
+            unit: 'g'
+        };
+    }
+
+    // =========================
+    // fallback
+    // =========================
+    return {
+        quantity: value,
+        unit: fromUnit
+    };
+}
+
+
 // ===============================
 // Examples
 // ===============================

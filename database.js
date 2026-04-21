@@ -439,15 +439,23 @@ function calculateDateRange(currentDate) {
 
     return ingredientTotals.map(ingredient => {
       const inventory = inventoryMap.get(ingredient.ingredientId);
-      let neededQuantity = ingredient.totalQuantity;
+      let recipeRequires = ingredient.totalQuantity;
       let currentStock = 0;
       let usableStock = 0;
+      let neededQuantity = ingredient.totalQuantity;
+      let usedUnit = ingredient.unit;
+// → always cups → tablespoons
       let suggestedQuantity = 0;
 
       if (inventory) {
         currentStock = inventory.available;
         usableStock = currentStock - Math.max(0, inventory.minQty);
-        neededQuantity = Math.max(0, ingredient.totalQuantity - usableStock);
+        console.log(ingredient.ingredientName, "before recipe req", recipeRequires);
+        recipeRequires = parseQuantity(convert(ingredient.totalQuantity, ingredient.unit, inventory.unit).quantity);
+        usedUnit = inventory.unit;
+        console.log("recipe req", recipeRequires);
+        neededQuantity = Math.max(0, recipeRequires - usableStock);
+        console.log("needed qty ", neededQuantity);
         suggestedQuantity = qtyToPkgs(
           neededQuantity,
           inventory.NumInUnit,
@@ -458,6 +466,8 @@ function calculateDateRange(currentDate) {
       return {
         ...ingredient,
         currentStock,
+        recipeRequires,
+        usedUnit,
         neededQuantity,
         suggestedQuantity,
         needsPurchase: neededQuantity > 0,
