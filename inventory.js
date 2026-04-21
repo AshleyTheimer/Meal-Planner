@@ -751,6 +751,7 @@ function ingredientEditor(cell, onRendered, success, cancel) {
         input.focus();
         input.setSelectionRange(input.value.length, input.value.length);
         positionSuggestions();
+		updateSuggestions(input.value);
     });
 
     function isIngredientModalOpen() {
@@ -758,7 +759,10 @@ function ingredientEditor(cell, onRendered, success, cancel) {
         return modal && window.getComputedStyle(modal).display !== "none";
     }
 
-    function updateSuggestions(query) {
+    async function updateSuggestions(query) {
+		 if (!allIngredients || allIngredients.length === 0) {
+        await loadAllIngredients();
+    }
         suggestions.innerHTML = "";
         if (!query) {
             suggestions.style.display = "none";
@@ -1417,6 +1421,7 @@ async function initInventoryTable() {
             return;
         }
         console.log('Loading inventory data...');
+		await loadAllIngredients();
         const inventoryData = await window.fetchInventoryItems();
         console.log(`Loaded ${inventoryData.length} inventory items`);
         window.currentLocation = window.currentLocation || 'Stock';
